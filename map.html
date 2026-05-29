@@ -1,0 +1,6324 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>🗺️ Peta Interaktif — WasteRoute Medan</title>
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --primary: #589632;
+        --primary-dark: #3d6622;
+        --primary-light: #7ab84d;
+        --bg: #f8fafc;
+        --bg-elev: #ffffff;
+        --bg-elev-2: #f1f5f9;
+        --text: #1e293b;
+        --text-dim: #64748b;
+        --border: #e2e8f0;
+        --card: #ffffff;
+        --success: #22c55e;
+        --warning: #f59e0b;
+        --danger: #ef4444;
+        --info: #3b82f6;
+        --shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        --shadow-lg: 0 4px 6px rgba(0, 0, 0, 0.1);
+        --radius: 12px;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        font-family: "Inter", sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.6;
+      }
+
+      /* NAVBAR */
+      .map-nav {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 1100;
+        background: #ffffff;
+        backdrop-filter: blur(12px);
+        border-bottom: 1px solid var(--border);
+        padding: 14px 24px;
+        display: flex;
+        align-items: center;
+        gap: 16px;
+      }
+      .nav-back {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        background: var(--primary);
+        color: white;
+        border: none;
+        padding: 10px 18px;
+        border-radius: 10px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        box-shadow: var(--shadow);
+      }
+      .nav-back:hover {
+        background: var(--primary-dark);
+        transform: translateY(-1px);
+        box-shadow: var(--shadow-lg);
+      }
+      .nav-back svg {
+        width: 18px;
+        height: 18px;
+      }
+      .nav-title {
+        font-weight: 700;
+        font-size: 1.1rem;
+        color: var(--primary);
+      }
+      .nav-location {
+        margin-left: auto;
+        color: var(--text-dim);
+        font-size: 0.9rem;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      /* LAYOUT */
+      .map-layout {
+        display: flex;
+        height: 100vh;
+        padding-top: 60px;
+      }
+      .map-sidebar {
+        width: 400px;
+        min-width: 350px;
+        background: var(--bg-elev);
+        border-right: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      .map-sidebar.collapsed {
+        width: 0;
+        min-width: 0;
+      }
+
+      /* SIDEBAR TOP */
+      .sidebar-top {
+        padding: 18px;
+        border-bottom: 1px solid var(--border);
+        background: var(--bg-elev);
+      }
+      .search-box {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        background: var(--bg-elev-2);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 12px 16px;
+        margin-bottom: 14px;
+        transition: border-color 0.3s;
+      }
+      .search-box:focus-within {
+        border-color: var(--primary);
+      }
+      .search-box svg {
+        width: 20px;
+        height: 20px;
+        color: var(--text-dim);
+      }
+      .search-box input {
+        flex: 1;
+        background: transparent;
+        border: none;
+        color: var(--text);
+        font-size: 0.95rem;
+        outline: none;
+      }
+      .search-box input::placeholder {
+        color: var(--text-dim);
+      }
+
+      .filter-row {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .filter-chip {
+        padding: 8px 16px;
+        border-radius: 99px;
+        font-size: 0.85rem;
+        font-weight: 500;
+        background: var(--bg-elev-2);
+        border: 1px solid var(--border);
+        color: var(--text);
+        cursor: pointer;
+        transition: all 0.3s;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .filter-chip:hover {
+        background: var(--primary);
+        color: white;
+        border-color: var(--primary);
+      }
+      .filter-chip.active {
+        background: var(--primary);
+        color: white;
+        border-color: var(--primary);
+      }
+      .filter-chip .count {
+        background: rgba(255, 255, 255, 0.25);
+        padding: 2px 8px;
+        border-radius: 99px;
+        font-size: 0.75rem;
+        font-weight: 600;
+      }
+
+      /* ACTIONS */
+      .sidebar-actions {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 10px;
+        padding: 14px 18px;
+        border-bottom: 1px solid var(--border);
+        background: var(--bg-elev);
+      }
+      .action-btn {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+        padding: 12px 8px;
+        border-radius: 10px;
+        font-size: 0.8rem;
+        font-weight: 500;
+        background: var(--bg-elev-2);
+        border: 1px solid var(--border);
+        color: var(--text);
+        cursor: pointer;
+        transition: all 0.3s;
+      }
+      .action-btn:hover {
+        background: var(--primary);
+        border-color: var(--primary);
+        color: white;
+      }
+      .action-btn svg {
+        width: 20px;
+        height: 20px;
+      }
+      .action-btn.loading {
+        opacity: 0.6;
+        pointer-events: none;
+      }
+
+      .loc-status {
+        padding: 12px 18px;
+        font-size: 0.85rem;
+        border-bottom: 1px solid var(--border);
+        background: #fef3c7;
+        color: #92400e;
+      }
+      .loc-status.success {
+        background: #d1fae5;
+        color: #065f46;
+      }
+      .loc-status.error {
+        background: #fee2e2;
+        color: #991b1b;
+      }
+
+      .list-header {
+        padding: 16px 18px;
+        font-weight: 700;
+        font-size: 1rem;
+        border-bottom: 1px solid var(--border);
+        background: var(--bg-elev-2);
+        color: var(--text);
+      }
+      .sidebar-list {
+        flex: 1;
+        overflow-y: auto;
+        padding: 12px;
+        background: var(--bg);
+      }
+
+      /* ITEM CARD */
+      .item-card {
+        padding: 16px;
+        border-radius: var(--radius);
+        margin-bottom: 10px;
+        background: var(--bg-elev);
+        border: 1px solid var(--border);
+        cursor: pointer;
+        transition: all 0.3s;
+        box-shadow: var(--shadow);
+      }
+      .item-card:hover,
+      .item-card.selected {
+        border-color: var(--primary);
+        box-shadow: var(--shadow-lg);
+        transform: translateY(-2px);
+      }
+      .item-top {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 8px;
+      }
+      .item-name {
+        font-weight: 600;
+        font-size: 0.95rem;
+        color: var(--text);
+      }
+      .item-type {
+        font-size: 0.75rem;
+        padding: 4px 12px;
+        border-radius: 99px;
+        font-weight: 600;
+      }
+      .item-type.tps {
+        background: #dbeafe;
+        color: #1e40af;
+      }
+      .item-type.bank {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .item-type.depo {
+        background: #fef3c7;
+        color: #92400e;
+      }
+      .item-addr {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 0.85rem;
+        color: var(--text-dim);
+        margin: 6px 0;
+      }
+      .item-addr svg {
+        width: 14px;
+        height: 14px;
+      }
+      .item-kec {
+        font-size: 0.8rem;
+        color: var(--text-dim);
+        margin-bottom: 8px;
+      }
+      .item-status {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 0.8rem;
+        padding: 4px 10px;
+        border-radius: 99px;
+        font-weight: 500;
+      }
+      .item-status.full {
+        background: #fee2e2;
+        color: #991b1b;
+      }
+      .item-status.warning {
+        background: #fef3c7;
+        color: #92400e;
+      }
+      .item-status.normal {
+        background: #d1fae5;
+        color: #065f46;
+      }
+      .status-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+      }
+      .status-dot.full {
+        background: #ef4444;
+      }
+      .status-dot.warning {
+        background: #f59e0b;
+      }
+      .status-dot.normal {
+        background: #22c55e;
+      }
+      .item-dist {
+        font-size: 0.8rem;
+        color: var(--info);
+        margin-top: 8px;
+        font-weight: 500;
+      }
+
+      .no-result {
+        text-align: center;
+        padding: 40px 20px;
+        color: var(--text-dim);
+      }
+
+      /* MAP AREA */
+      .map-area {
+        flex: 1;
+        position: relative;
+      }
+      #map {
+        width: 100%;
+        height: 100%;
+      }
+
+      .toggle-sidebar {
+        position: absolute;
+        top: 16px;
+        left: 16px;
+        z-index: 1000;
+        width: 44px;
+        height: 44px;
+        border-radius: 10px;
+        background: var(--primary);
+        border: none;
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+        color: white;
+        font-size: 1.2rem;
+        box-shadow: var(--shadow-lg);
+        transition: all 0.3s;
+      }
+      .toggle-sidebar:hover {
+        background: var(--primary-dark);
+        transform: scale(1.05);
+      }
+
+      /* MAP STYLE TOGGLE - 3 BASMAPS */
+      .map-style-toggle {
+        position: absolute;
+        bottom: 24px;
+        right: 24px;
+        z-index: 1000;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        background: #ffffff;
+        padding: 12px;
+        border-radius: var(--radius);
+        border: 1px solid var(--border);
+        box-shadow: var(--shadow-lg);
+      }
+      .map-style-btn {
+        padding: 12px 18px;
+        border-radius: 8px;
+        font-size: 0.9rem;
+        font-weight: 600;
+        background: var(--bg-elev-2);
+        border: 1px solid var(--border);
+        color: var(--text);
+        cursor: pointer;
+        transition: all 0.3s;
+        white-space: nowrap;
+      }
+      .map-style-btn:hover {
+        background: var(--primary);
+        color: white;
+        border-color: var(--primary);
+      }
+      .map-style-btn.active {
+        background: var(--primary);
+        color: white;
+        border-color: var(--primary);
+      }
+
+      /* DEPOT SETTINGS */
+      .depot-settings {
+        position: absolute;
+        top: 70px;
+        left: 16px;
+        z-index: 1000;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 18px;
+        width: 340px;
+        box-shadow: var(--shadow-lg);
+        display: none;
+      }
+      .depot-settings.visible {
+        display: block;
+      }
+      .depot-settings h4 {
+        margin-bottom: 10px;
+        font-weight: 700;
+        color: var(--primary);
+      }
+      .depot-settings p {
+        font-size: 0.85rem;
+        color: var(--text-dim);
+        margin-bottom: 14px;
+      }
+      .depot-coords {
+        background: var(--bg-elev-2);
+        padding: 12px;
+        border-radius: 8px;
+        font-size: 0.85rem;
+        margin-bottom: 14px;
+        font-family: monospace;
+        border: 1px solid var(--border);
+      }
+      .depot-inputs {
+        display: flex;
+        gap: 10px;
+        margin-bottom: 14px;
+      }
+      .depot-inputs input {
+        flex: 1;
+        padding: 12px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: var(--bg-elev);
+        color: var(--text);
+        font-size: 0.9rem;
+      }
+      .depot-inputs input:focus {
+        outline: none;
+        border-color: var(--primary);
+      }
+      .depot-actions {
+        display: flex;
+        gap: 10px;
+      }
+      .depot-save,
+      .depot-cancel {
+        flex: 1;
+        padding: 12px;
+        border-radius: 8px;
+        font-weight: 600;
+        cursor: pointer;
+        border: none;
+        transition: all 0.3s;
+      }
+      .depot-save {
+        background: var(--primary);
+        color: white;
+      }
+      .depot-save:hover {
+        background: var(--primary-dark);
+      }
+      .depot-cancel {
+        background: var(--bg-elev-2);
+        color: var(--text);
+        border: 1px solid var(--border);
+      }
+      .depot-cancel:hover {
+        background: var(--border);
+      }
+
+      /* ===== ROUTE PANEL (PERBAIKAN MINIMIZE) ===== */
+.route-info-panel {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1000;
+  width: min(560px, calc(100% - 48px));
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+  display: none; /* Hidden by default until visible class added */
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.route-info-panel.visible {
+  display: flex;
+}
+
+/* Header Panel Rute - Ini TETAP TERLIHAT saat minimize */
+.route-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  background: var(--primary);
+  color: white;
+  cursor: pointer; /* Penting: agar user tahu bisa diklik */
+  user-select: none;
+}
+
+.route-panel-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  font-size: 1rem;
+}
+
+.route-panel-title svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* Ikon Panah untuk indikator buka/tutup */
+.route-toggle-icon svg {
+  transition: transform 0.3s ease;
+  width: 20px;
+  height: 20px;
+}
+
+/* Saat minimized, panah berputar */
+.route-info-panel.minimized .route-toggle-icon svg {
+  transform: rotate(-90deg);
+}
+
+/* Tombol Close (X) */
+.route-panel-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  background: rgba(255, 255, 255, 0.2);
+  transition: all 0.3s;
+  margin-left: 10px;
+}
+
+.route-panel-close:hover {
+  background: rgba(255, 255, 255, 0.4);
+}
+
+/* Body Panel Rute (Konten Isi) */
+.route-panel-body {
+  padding: 18px;
+  background: var(--bg);
+  /* Animasi smooth saat buka/tutup */
+  transition: max-height 0.3s ease-out, opacity 0.3s ease-out, padding 0.3s ease;
+  overflow: hidden;
+  max-height: 600px; /* Nilai awal besar agar konten muat */
+  opacity: 1;
+}
+
+/* STATE MINIMIZED: Konten hilang, hanya header sisa */
+.route-info-panel.minimized .route-panel-body {
+  max-height: 0;
+  opacity: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  margin-top: 0;
+  border-top: none;
+}
+
+/* Style untuk tombol mode (Dari Depo/Dari Saya) tetap sama */
+.route-mode-toggle {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 18px;
+  background: var(--bg-elev-2);
+  padding: 6px;
+  border-radius: 10px;
+}
+
+.route-mode-btn {
+  flex: 1;
+  padding: 12px;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: transparent;
+  border: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.route-mode-btn.active {
+  background: var(--primary);
+  color: white;
+}
+
+.route-mode-btn svg {
+  width: 18px;
+  height: 18px;
+}
+      .route-card {
+        background: var(--bg-elev);
+        border-radius: 12px;
+        padding: 18px;
+        margin-bottom: 14px;
+        border: 1px solid var(--border);
+        box-shadow: var(--shadow);
+      }
+      .route-card.depo {
+        border-left: 4px solid #3b82f6;
+      }
+      .route-card.user {
+        border-left: 4px solid #22c55e;
+      }
+      .route-card-header {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-weight: 700;
+        margin-bottom: 14px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid var(--border);
+      }
+      .route-card-header.depo {
+        color: #2563eb;
+      }
+      .route-card-header.user {
+        color: #16a34a;
+      }
+      .route-icon {
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        display: grid;
+        place-items: center;
+      }
+      .route-icon.depo {
+        background: #dbeafe;
+        color: #2563eb;
+      }
+      .route-icon.user {
+        background: #dcfce7;
+        color: #16a34a;
+      }
+      .route-icon svg {
+        width: 20px;
+        height: 20px;
+      }
+      .route-stats {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 14px;
+        margin-bottom: 14px;
+      }
+      .route-stat {
+        text-align: center;
+      }
+      .route-stat .val {
+        font-weight: 700;
+        font-size: 1.2rem;
+        color: var(--primary);
+      }
+      .route-stat .lbl {
+        font-size: 0.8rem;
+        color: var(--text-dim);
+      }
+      .route-path-info {
+        font-size: 0.9rem;
+        color: var(--text-dim);
+        padding-top: 14px;
+        border-top: 1px dashed var(--border);
+      }
+      .route-error {
+        background: #fee2e2;
+        border: 1px solid #fca5a5;
+        color: #991b1b;
+        padding: 12px;
+        border-radius: 8px;
+        font-size: 0.85rem;
+        margin-top: 10px;
+      }
+      .route-loading {
+        text-align: center;
+        padding: 28px;
+        color: var(--text-dim);
+      }
+      .spinner {
+        width: 28px;
+        height: 28px;
+        border: 3px solid var(--border);
+        border-top-color: var(--primary);
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+        margin: 0 auto 14px;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      /* LEGEND */
+.legend {
+  position: absolute;
+  top: 70px;
+  right: 16px;
+  z-index: 1000;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 18px;
+  min-width: 200px;
+  box-shadow: var(--shadow-lg);
+  transition: all 0.3s ease;
+}
+
+.legend-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+  cursor: pointer;
+}
+
+.legend-title {
+  font-weight: 700;
+  color: var(--text);
+  font-size: 1rem;
+  user-select: none;
+}
+
+.legend-toggle-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--text-dim);
+  padding: 4px;
+  border-radius: 4px;
+  transition: transform 0.3s;
+}
+
+.legend-toggle-btn:hover {
+  background: var(--bg-elev-2);
+  color: var(--primary);
+}
+
+.legend-content {
+  overflow: hidden;
+  transition: max-height 0.3s ease-out, opacity 0.3s ease-out;
+  max-height: 500px; /* Cukup besar untuk menampung semua item */
+  opacity: 1;
+}
+
+.legend.collapsed .legend-content {
+  max-height: 0;
+  opacity: 0;
+  margin-top: 0;
+}
+
+.legend.collapsed .legend-toggle-btn svg {
+  transform: rotate(-90deg);
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  font-size: 0.85rem;
+  color: var(--text);
+}
+
+.legend-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid white;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+}
+
+.legend-dot.tps { background: #3b82f6; }
+.legend-dot.bank { background: #589632; }
+.legend-dot.depo { background: #f59e0b; }
+
+.legend-route-depo {
+  width: 32px;
+  height: 4px;
+  background: #3b82f6;
+  border-radius: 2px;
+  opacity: 0.85;
+}
+
+.legend-route-user {
+  width: 32px;
+  height: 4px;
+  background: #22c55e;
+  border-radius: 2px;
+  opacity: 0.85;
+}
+
+      /* MODAL */
+      .modal-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 2000;
+        background: rgba(0, 0, 0, 0.5);
+        backdrop-filter: blur(4px);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+      }
+      .modal-overlay.visible {
+        display: flex;
+      }
+      .modal {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        width: 100%;
+        max-width: 500px;
+        box-shadow: var(--shadow-lg);
+        overflow: hidden;
+        animation: modalSlide 0.3s ease;
+      }
+      @keyframes modalSlide {
+        from {
+          opacity: 0;
+          transform: translateY(20px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+      .modal-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 18px 22px;
+        background: var(--primary);
+        color: white;
+      }
+      .modal-title {
+        font-weight: 700;
+        font-size: 1.1rem;
+      }
+      .modal-close {
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+        background: rgba(255, 255, 255, 0.2);
+        transition: all 0.3s;
+      }
+      .modal-close:hover {
+        background: rgba(255, 255, 255, 0.3);
+      }
+      .modal-body {
+        padding: 22px;
+        background: var(--bg);
+      }
+      .form-group {
+        margin-bottom: 18px;
+      }
+      .form-label {
+        display: block;
+        font-weight: 600;
+        margin-bottom: 8px;
+        color: var(--text);
+      }
+      .form-select,
+      .form-textarea {
+        width: 100%;
+        padding: 12px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: var(--bg-elev);
+        color: var(--text);
+        font-size: 0.95rem;
+        outline: none;
+        transition: border-color 0.3s;
+      }
+      .form-select:focus,
+      .form-textarea:focus {
+        border-color: var(--primary);
+      }
+      .form-textarea {
+        min-height: 80px;
+        resize: vertical;
+      }
+      .submit-report-btn {
+        width: 100%;
+        padding: 14px;
+        border-radius: 8px;
+        font-weight: 700;
+        font-size: 1rem;
+        background: var(--primary);
+        color: white;
+        border: none;
+        cursor: pointer;
+        transition: all 0.3s;
+      }
+      .submit-report-btn:hover {
+        background: var(--primary-dark);
+      }
+      .success-msg {
+        text-align: center;
+        padding: 28px;
+        background: var(--bg);
+        display: none;
+      }
+      .success-msg.visible {
+        display: block;
+      }
+      .success-icon {
+        width: 64px;
+        height: 64px;
+        border-radius: 50%;
+        background: #d1fae5;
+        color: var(--success);
+        display: grid;
+        place-items: center;
+        margin: 0 auto 18px;
+        font-size: 2rem;
+        font-weight: 700;
+      }
+      .success-msg h3 {
+        font-size: 1.3rem;
+        margin-bottom: 10px;
+        color: var(--success);
+      }
+      .success-msg p {
+        color: var(--text-dim);
+        margin-bottom: 18px;
+      }
+
+      /* LEAFLET OVERRIDES */
+      .leaflet-container {
+        background: #e5e7eb;
+      }
+      .leaflet-control-zoom {
+        border: none !important;
+        box-shadow: var(--shadow) !important;
+      }
+      .leaflet-control-zoom a {
+        background: white !important;
+        color: var(--text) !important;
+        border: 1px solid var(--border) !important;
+        width: 36px !important;
+        height: 36px !important;
+        line-height: 36px !important;
+        font-size: 18px !important;
+        font-weight: 700;
+      }
+      .leaflet-control-zoom a:hover {
+        background: var(--primary) !important;
+        color: white !important;
+      }
+      .leaflet-popup-content-wrapper {
+        background: white !important;
+        color: var(--text) !important;
+        border-radius: var(--radius) !important;
+        border: 1px solid var(--border) !important;
+        box-shadow: var(--shadow-lg) !important;
+      }
+      .leaflet-popup-tip {
+        background: white !important;
+      }
+      .leaflet-popup-content {
+        margin: 16px 20px !important;
+        font-size: 0.95rem;
+      }
+
+      @media (max-width: 900px) {
+        .map-sidebar {
+          width: 100%;
+          max-width: 100%;
+          position: absolute;
+          z-index: 1050;
+        }
+        .map-sidebar.collapsed {
+          transform: translateX(-100%);
+          width: 100%;
+        }
+        .toggle-sidebar {
+          left: auto;
+          right: 16px;
+        }
+        .route-info-panel {
+          width: calc(100% - 32px);
+          left: 16px;
+          transform: none;
+        }
+        .sidebar-actions {
+          grid-template-columns: repeat(2, 1fr);
+        }
+      }
+      @media (max-width: 600px) {
+        .route-stats {
+          grid-template-columns: repeat(2, 1fr);
+        }
+        .map-style-toggle {
+          bottom: 16px;
+          right: 16px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- NAVBAR -->
+    <nav class="map-nav">
+      <button class="nav-back" onclick="goBack()">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="m15 18-6-6 6-6" />
+        </svg>
+        Kembali
+      </button>
+      <div class="nav-title">🗺️ Peta Interaktif WasteRoute</div>
+      <div class="nav-location">📍 Kota Medan, Sumatera Utara</div>
+    </nav>
+
+    <!-- LAYOUT -->
+    <div class="map-layout">
+      <aside class="map-sidebar" id="mapSidebar">
+        <div class="sidebar-top">
+          <div class="search-box">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <circle cx="11" cy="11" r="8" />
+              <path d="m21 21-4.35-4.35" />
+            </svg>
+            <input
+              type="text"
+              id="searchInput"
+              placeholder="Cari TPS, Bank Sampah, atau kecamatan..."
+            />
+          </div>
+          <div class="filter-row">
+            <button class="filter-chip active" data-type="all">
+              Semua <span class="count" id="cnt-all">0</span>
+            </button>
+            <button class="filter-chip" data-type="TPS">
+              TPS <span class="count" id="cnt-tps">0</span>
+            </button>
+            <button class="filter-chip" data-type="Bank Sampah">
+              Bank <span class="count" id="cnt-bank">0</span>
+            </button>
+            <button class="filter-chip" data-type="Depo">
+              Depo <span class="count" id="cnt-depo">0</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="sidebar-actions">
+          <button class="action-btn" id="locBtn" onclick="getUserLocation()">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+            >
+              <circle cx="12" cy="12" r="3" />
+              <path d="M12 2v4M12 18v4M2 12h4M18 12h4" />
+            </svg>
+            Lokasi Saya
+          </button>
+          <button class="action-btn" onclick="toggleDepot()">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+            >
+              <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+            </svg>
+            Titik Depo
+          </button>
+          <button class="action-btn" id="sortBtn" onclick="toggleSort()">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+            >
+              <path d="M3 6h18M6 12h12M9 18h6" />
+            </svg>
+            Urutkan
+          </button>
+          
+              <path
+
+          </button>
+        </div>
+
+        <div class="loc-status" id="locStatus">
+          💡 Klik "Titik Depo" untuk mengatur lokasi depot
+        </div>
+        <div class="list-header" id="listHeader">Semua Fasilitas</div>
+        <div class="sidebar-list" id="sidebarList"></div>
+      </aside>
+
+      <div class="map-area">
+        <button
+          class="toggle-sidebar"
+          onclick="
+            document.getElementById('mapSidebar').classList.toggle('collapsed')
+          "
+        >
+          ☰
+        </button>
+        <div id="map"></div>
+
+        <!-- 3 MAP BASEMAP TOGGLE -->
+        <div class="map-style-toggle">
+          <button
+            class="map-style-btn active"
+            data-style="satellite"
+            onclick="switchMap('satellite', this)"
+          >
+            🛰️ Satelit HD
+          </button>
+          <button
+            class="map-style-btn"
+            data-style="dark"
+            onclick="switchMap('dark', this)"
+          >
+            🌙 Mode Gelap
+          </button>
+          <button
+            class="map-style-btn"
+            data-style="streets"
+            onclick="switchMap('streets', this)"
+          >
+            🛣️ Peta Jalan
+          </button>
+        </div>
+
+        <div class="depot-settings" id="depotSettings">
+          <h4>📍 Atur Titik Awal (Depo)</h4>
+          <p>
+            Klik langsung pada peta untuk menentukan lokasi depo, atau masukkan
+            koordinat manual:
+          </p>
+          <div class="depot-coords" id="depotCoords">
+            Lat: 3.5850 | Lng: 98.6800
+          </div>
+          <div class="depot-inputs">
+            <input
+              type="text"
+              id="depotLat"
+              placeholder="Latitude (contoh: 3.585)"
+            />
+            <input
+              type="text"
+              id="depotLng"
+              placeholder="Longitude (contoh: 98.680)"
+            />
+          </div>
+          <div class="depot-actions">
+            <button class="depot-save" onclick="saveDepot()">
+              💾 Simpan Titik Depo
+            </button>
+            <button class="depot-cancel" onclick="cancelDepot()">Batal</button>
+          </div>
+        </div>
+
+        <div class="route-info-panel" id="routePanel">
+    <!-- HEADER: Klik di sini untuk Minimize/Maximize -->
+    <div class="route-panel-header" onclick="toggleRouteMinimize()">
+        <div class="route-panel-title">
+            <!-- Ikon Panah Kecil -->
+            <div class="route-toggle-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="m6 9 6 6 6-6"/>
+                </svg>
+            </div>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            </svg>
+            Informasi Rute & Analisis BBM
+        </div>
+        <!-- Tombol X untuk menutup total -->
+        <button class="route-panel-close" onclick="closeRoute(event)">✕</button>
+    </div>
+    
+    <!-- BODY: Konten yang akan disembunyikan saat minimize -->
+    <div class="route-panel-body">
+        <div class="route-mode-toggle">
+            <button class="route-mode-btn active" data-mode="depo" onclick="setMode('depo')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>
+                Dari Depo
+            </button>
+            <button class="route-mode-btn" data-mode="user" onclick="setMode('user')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4" /></svg>
+                Dari Saya
+            </button>
+            <button class="route-mode-btn" data-mode="both" onclick="setMode('both')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M16 3h5v5M8 3H3v5M3 21h18" /></svg>
+                Keduanya
+            </button>
+        </div>
+        <div id="routeContent"></div>
+    </div>
+</div>
+
+          <!-- GANTI BAGIAN INI DI HTML ANDA -->
+<div class="legend collapsed" id="mapLegend">
+    <div class="legend-header" onclick="toggleLegend()">
+        <div class="legend-title">📋 Legenda Peta</div>
+        <button class="legend-toggle-btn" title="Minimize/Maximize">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="18" height="18">
+                <path d="m6 9 6 6 6-6"/>
+            </svg>
+        </button>
+    </div>
+    <div class="legend-content">
+        <div class="legend-item"><div class="legend-dot tps"></div>TPS (Tempat Pembuangan Sementara)</div>
+        <div class="legend-item"><div class="legend-dot bank"></div>Bank Sampah</div>
+        <div class="legend-item"><div class="legend-dot depo"></div>Depo / TPA</div>
+        <div class="legend-item"><div class="legend-route-depo"></div>Rute dari Depo</div>
+        <div class="legend-item"><div class="legend-route-user"></div>Rute dari Lokasi Saya</div>
+    </div>
+</div>
+
+    
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+      // ===== DATA FASILITAS =====
+      const DATA = [
+        // ===== MEDAN (50) - Koordinat: 3.5894, 98.6739 =====
+        {
+          id: 1,
+          nama: "TPS Tembung",
+          jenis: "TPS",
+          kec: "Medan Tembung",
+          alamat: "Jl. Mandala By Pass",
+          lat: 3.596,
+          lng: 98.742,
+          lay: "Kapasitas: 5 ton/hari",
+          status: "normal",
+        },
+        {
+          id: 2,
+          nama: "TPS Amplas",
+          jenis: "TPS",
+          kec: "Medan Amplas",
+          alamat: "Jl. Amplas",
+          lat: 3.544,
+          lng: 98.702,
+          lay: "Sampah organik & anorganik",
+          status: "warning",
+        },
+        {
+          id: 3,
+          nama: "Bank Sampah Arafah",
+          jenis: "Bank Sampah",
+          kec: "Medan Kota",
+          alamat: "Jl. Serdang No.12",
+          lat: 3.583,
+          lng: 98.689,
+          lay: "Daur ulang plastik, kertas, logam",
+          status: "normal",
+        },
+        {
+          id: 4,
+          nama: "Bank Sampah Bernarwah",
+          jenis: "Bank Sampah",
+          kec: "Medan Baru",
+          alamat: "Jl. Sei Batang Serangan No.8",
+          lat: 3.594,
+          lng: 98.679,
+          lay: "Pengolahan sampah rumah tangga",
+          status: "normal",
+        },
+        {
+          id: 5,
+          nama: "Bank Sampah Karya Mitra",
+          jenis: "Bank Sampah",
+          kec: "Medan Johor",
+          alamat: "Jl. Karya Jaya",
+          lat: 3.559,
+          lng: 98.688,
+          lay: "Komposting & daur ulang",
+          status: "full",
+        },
+        {
+          id: 6,
+          nama: "Bank Sampah Sahabat Mitra",
+          jenis: "Bank Sampah",
+          kec: "Medan Denai",
+          alamat: "Jl. Denai",
+          lat: 3.572,
+          lng: 98.729,
+          lay: "Maggot BSF, organik",
+          status: "normal",
+        },
+        {
+          id: 7,
+          nama: "Bank Sampah Kpsl Bina Bersama",
+          jenis: "Bank Sampah",
+          kec: "Medan Marelan",
+          alamat: "Jl. Pasar I Martubung",
+          lat: 3.706,
+          lng: 98.676,
+          lay: "Sampah terpilah",
+          status: "warning",
+        },
+        {
+          id: 8,
+          nama: "Depo Dinas Kebersihan Pusat",
+          jenis: "Depo",
+          kec: "Medan Kota",
+          alamat: "Jl. Brigjen Katamso",
+          lat: 3.585,
+          lng: 98.68,
+          lay: "Pusat koordinasi armada",
+          status: "normal",
+        },
+        {
+          id: 9,
+          nama: "TPA Sukaraja",
+          jenis: "Depo",
+          kec: "Medan Tuntungan",
+          alamat: "Jl. TPA Sukaraja",
+          lat: 3.548,
+          lng: 98.598,
+          lay: "Tempat Pembuangan Akhir",
+          status: "normal",
+        },
+        {
+          id: 10,
+          nama: "TPS Medan Kota",
+          jenis: "TPS",
+          kec: "Medan Kota",
+          alamat: "Jl. Mesjid No.15",
+          lat: 3.588,
+          lng: 98.693,
+          lay: "Sampah komersial",
+          status: "full",
+        },
+        {
+          id: 11,
+          nama: "TPS Glugur Darat",
+          jenis: "TPS",
+          kec: "Medan Timur",
+          alamat: "Jl. Glugur Darat",
+          lat: 3.602,
+          lng: 98.709,
+          lay: "Sampah permukiman",
+          status: "normal",
+        },
+        {
+          id: 12,
+          nama: "Bank Sampah Harapan Baru",
+          jenis: "Bank Sampah",
+          kec: "Medan Sunggal",
+          alamat: "Jl. Gatot Subroto No.55",
+          lat: 3.615,
+          lng: 98.654,
+          lay: "Eco-enzyme, daur ulang",
+          status: "normal",
+        },
+        {
+          id: 13,
+          nama: "TPS Helvetia",
+          jenis: "TPS",
+          kec: "Medan Helvetia",
+          alamat: "Jl. Asrama No.10",
+          lat: 3.625,
+          lng: 98.643,
+          lay: "Sampah harian",
+          status: "warning",
+        },
+        {
+          id: 14,
+          nama: "TPS Petisah",
+          jenis: "TPS",
+          kec: "Medan Petisah",
+          alamat: "Jl. Petisah Tengah",
+          lat: 3.6,
+          lng: 98.672,
+          lay: "Sampah perkantoran",
+          status: "normal",
+        },
+        {
+          id: 15,
+          nama: "Bank Sampah Mandiri",
+          jenis: "Bank Sampah",
+          kec: "Medan Polonia",
+          alamat: "Jl. Polonia No.22",
+          lat: 3.575,
+          lng: 98.669,
+          lay: "Pengolahan plastik",
+          status: "normal",
+        },
+        {
+          id: 16,
+          nama: "TPS Selayang",
+          jenis: "TPS",
+          kec: "Medan Selayang",
+          alamat: "Jl. Jamin Ginting Km 13",
+          lat: 3.575,
+          lng: 98.624,
+          lay: "Sampah residensial",
+          status: "normal",
+        },
+        {
+          id: 17,
+          nama: "Bank Sampah Lestari",
+          jenis: "Bank Sampah",
+          kec: "Medan Barat",
+          alamat: "Jl. Sei Agul",
+          lat: 3.591,
+          lng: 98.665,
+          lay: "Komunitas daur ulang",
+          status: "normal",
+        },
+        {
+          id: 18,
+          nama: "TPS Belawan",
+          jenis: "TPS",
+          kec: "Medan Belawan",
+          alamat: "Jl. KL Yos Sudarso",
+          lat: 3.785,
+          lng: 98.688,
+          lay: "Sampah pelabuhan",
+          status: "warning",
+        },
+        {
+          id: 19,
+          nama: "Bank Sampah Hijau",
+          jenis: "Bank Sampah",
+          kec: "Medan Maimun",
+          alamat: "Jl. Brigjen Katamso",
+          lat: 3.585,
+          lng: 98.679,
+          lay: "Edukasi & pengelolaan",
+          status: "normal",
+        },
+        {
+          id: 20,
+          nama: "TPA Regional Sumut",
+          jenis: "Depo",
+          kec: "Medan Labuhan",
+          alamat: "Jl. TPA Regional",
+          lat: 3.722,
+          lng: 98.703,
+          lay: "TPA Regional Sumatera Utara",
+          status: "normal",
+        },
+        {
+          id: 21,
+          nama: "TPS Medan Baru",
+          jenis: "TPS",
+          kec: "Medan Baru",
+          alamat: "Jl. Sei Batang Serangan No.5",
+          lat: 3.595,
+          lng: 98.678,
+          lay: "Sampah komersial",
+          status: "normal",
+        },
+        {
+          id: 22,
+          nama: "Bank Sampah Sejahtera",
+          jenis: "Bank Sampah",
+          kec: "Medan Amplas",
+          alamat: "Jl. Sisingamangaraja No.88",
+          lat: 3.548,
+          lng: 98.699,
+          lay: "Daur ulang kertas & plastik",
+          status: "full",
+        },
+        {
+          id: 23,
+          nama: "TPS Medan Johor",
+          jenis: "TPS",
+          kec: "Medan Johor",
+          alamat: "Jl. Karya Wisata No.5",
+          lat: 3.562,
+          lng: 98.683,
+          lay: "Sampah residensial",
+          status: "normal",
+        },
+        {
+          id: 24,
+          nama: "Bank Sampah Mitra Husada",
+          jenis: "Bank Sampah",
+          kec: "Medan Tembung",
+          alamat: "Jl. Besar Tembung No.15",
+          lat: 3.599,
+          lng: 98.738,
+          lay: "Organik & daur ulang",
+          status: "normal",
+        },
+        {
+          id: 25,
+          nama: "TPS Sunggal",
+          jenis: "TPS",
+          kec: "Medan Sunggal",
+          alamat: "Jl. Sunggal",
+          lat: 3.608,
+          lng: 98.648,
+          lay: "Sampah permukiman",
+          status: "warning",
+        },
+        {
+          id: 26,
+          nama: "TPS Medan Area",
+          jenis: "TPS",
+          kec: "Medan Area",
+          alamat: "Jl. Halat",
+          lat: 3.578,
+          lng: 98.701,
+          lay: "Sampah residensial",
+          status: "normal",
+        },
+        {
+          id: 27,
+          nama: "Bank Sampah Anugerah",
+          jenis: "Bank Sampah",
+          kec: "Medan Amplas",
+          alamat: "Jl. Amplas No.22",
+          lat: 3.55,
+          lng: 98.705,
+          lay: "Pengolahan plastik",
+          status: "normal",
+        },
+        {
+          id: 28,
+          nama: "TPS Medan Timur",
+          jenis: "TPS",
+          kec: "Medan Timur",
+          alamat: "Jl. Bromo",
+          lat: 3.601,
+          lng: 98.708,
+          lay: "Sampah permukiman",
+          status: "normal",
+        },
+        {
+          id: 29,
+          nama: "Bank Sampah Mutiara",
+          jenis: "Bank Sampah",
+          kec: "Medan Kota",
+          alamat: "Jl. Mesjid No.9",
+          lat: 3.587,
+          lng: 98.692,
+          lay: "Daur ulang 24 jam",
+          status: "normal",
+        },
+        {
+          id: 30,
+          nama: "TPS Labuhan",
+          jenis: "TPS",
+          kec: "Medan Labuhan",
+          alamat: "Jl. Yos Sudarso Km 20",
+          lat: 3.721,
+          lng: 98.702,
+          lay: "Sampah industri",
+          status: "warning",
+        },
+        {
+          id: 31,
+          nama: "Bank Sampah Polonia Sehat",
+          jenis: "Bank Sampah",
+          kec: "Medan Polonia",
+          alamat: "Jl. Abdullah Lubis No.8",
+          lat: 3.58,
+          lng: 98.662,
+          lay: "Sampah perkantoran",
+          status: "normal",
+        },
+        {
+          id: 32,
+          nama: "TPS Perjuangan",
+          jenis: "TPS",
+          kec: "Medan Perjuangan",
+          alamat: "Jl. Perjuangan",
+          lat: 3.607,
+          lng: 98.718,
+          lay: "Sampah komersial",
+          status: "normal",
+        },
+        {
+          id: 33,
+          nama: "Bank Sampah Kasih Setia",
+          jenis: "Bank Sampah",
+          kec: "Medan Perjuangan",
+          alamat: "Jl. Tanah Merah No.12",
+          lat: 3.61,
+          lng: 98.723,
+          lay: "Daur ulang & komposting",
+          status: "normal",
+        },
+        {
+          id: 34,
+          nama: "TPS Denai",
+          jenis: "TPS",
+          kec: "Medan Denai",
+          alamat: "Jl. Denai No.45",
+          lat: 3.571,
+          lng: 98.728,
+          lay: "Sampah permukiman",
+          status: "full",
+        },
+        {
+          id: 35,
+          nama: "Bank Sampah Al-Fatah",
+          jenis: "Bank Sampah",
+          kec: "Medan Maimun",
+          alamat: "Jl. Sutoyo No.15",
+          lat: 3.581,
+          lng: 98.674,
+          lay: "Sampah organik",
+          status: "normal",
+        },
+        {
+          id: 36,
+          nama: "TPS Tuntungan",
+          jenis: "TPS",
+          kec: "Medan Tuntungan",
+          alamat: "Jl. Bunga Raya",
+          lat: 3.556,
+          lng: 98.612,
+          lay: "Sampah residensial",
+          status: "normal",
+        },
+        {
+          id: 37,
+          nama: "Bank Sampah Kasih Ibu",
+          jenis: "Bank Sampah",
+          kec: "Medan Helvetia",
+          alamat: "Jl. Kapten Muslim No.30",
+          lat: 3.628,
+          lng: 98.646,
+          lay: "Komunitas ibu-ibu",
+          status: "normal",
+        },
+        {
+          id: 38,
+          nama: "TPS Sei Agul",
+          jenis: "TPS",
+          kec: "Medan Barat",
+          alamat: "Jl. Sei Agul",
+          lat: 3.59,
+          lng: 98.664,
+          lay: "Sampah residensial",
+          status: "normal",
+        },
+        {
+          id: 39,
+          nama: "Bank Sampah Graha Medika",
+          jenis: "Bank Sampah",
+          kec: "Medan Baru",
+          alamat: "Jl. Pattimura No.11",
+          lat: 3.592,
+          lng: 98.676,
+          lay: "Sampah medis & domestik",
+          status: "normal",
+        },
+        {
+          id: 40,
+          nama: "TPS Maimun",
+          jenis: "TPS",
+          kec: "Medan Maimun",
+          alamat: "Jl. Brigjen Katamso",
+          lat: 3.584,
+          lng: 98.678,
+          lay: "Sampah residensial",
+          status: "normal",
+        },
+        {
+          id: 41,
+          nama: "Bank Sampah Bunda",
+          jenis: "Bank Sampah",
+          kec: "Medan Sunggal",
+          alamat: "Jl. Gatot Subroto No.44",
+          lat: 3.614,
+          lng: 98.653,
+          lay: "Komunitas daur ulang",
+          status: "full",
+        },
+        {
+          id: 42,
+          nama: "TPS Martubung",
+          jenis: "TPS",
+          kec: "Medan Marelan",
+          alamat: "Jl. Pasar I Martubung",
+          lat: 3.705,
+          lng: 98.675,
+          lay: "Sampah pasar",
+          status: "normal",
+        },
+        {
+          id: 43,
+          nama: "Bank Sampah Azzahra",
+          jenis: "Bank Sampah",
+          kec: "Medan Helvetia",
+          alamat: "Jl. Kapten Muslim No.55",
+          lat: 3.628,
+          lng: 98.646,
+          lay: "Sampah organik",
+          status: "normal",
+        },
+        {
+          id: 44,
+          nama: "TPS Polonia",
+          jenis: "TPS",
+          kec: "Medan Polonia",
+          alamat: "Jl. Polonia",
+          lat: 3.574,
+          lng: 98.668,
+          lay: "Sampah perkantoran",
+          status: "normal",
+        },
+        {
+          id: 45,
+          nama: "Bank Sampah Kimia Farma",
+          jenis: "Bank Sampah",
+          kec: "Medan Petisah",
+          alamat: "Jl. Jend. Sudirman No.1",
+          lat: 3.596,
+          lng: 98.672,
+          lay: "Pengolahan & apotek",
+          status: "normal",
+        },
+        {
+          id: 46,
+          nama: "Depo Helvetia",
+          jenis: "Depo",
+          kec: "Medan Helvetia",
+          alamat: "Jl. Asrama No.25",
+          lat: 3.622,
+          lng: 98.64,
+          lay: "Depo sampah Helvetia",
+          status: "normal",
+        },
+        {
+          id: 47,
+          nama: "Depo Selayang",
+          jenis: "Depo",
+          kec: "Medan Selayang",
+          alamat: "Jl. Jamin Ginting No.10",
+          lat: 3.577,
+          lng: 98.629,
+          lay: "Depo sampah Selayang",
+          status: "warning",
+        },
+        {
+          id: 48,
+          nama: "Depo Belawan",
+          jenis: "Depo",
+          kec: "Medan Belawan",
+          alamat: "Jl. Belawan No.5",
+          lat: 3.779,
+          lng: 98.681,
+          lay: "Depo kawasan pelabuhan",
+          status: "normal",
+        },
+        {
+          id: 49,
+          nama: "Depo Marelan",
+          jenis: "Depo",
+          kec: "Medan Marelan",
+          alamat: "Jl. Marelan Raya No.8",
+          lat: 3.708,
+          lng: 98.669,
+          lay: "Depo sampah Marelan",
+          status: "normal",
+        },
+        {
+          id: 50,
+          nama: "Bank Sampah Mitra Sejati",
+          jenis: "Bank Sampah",
+          kec: "Medan Sunggal",
+          alamat: "Jl. Tali Air No.6",
+          lat: 3.61,
+          lng: 98.655,
+          lay: "Daur ulang & komposting",
+          status: "normal",
+        },
+
+        // ===== BINJAI (50) - Koordinat: 3.6000, 98.4850 =====
+        {
+          id: 51,
+          nama: "TPS Binjai Kota",
+          jenis: "TPS",
+          kec: "Binjai Kota",
+          alamat: "Jl. Jend. Sudirman",
+          lat: 3.6,
+          lng: 98.485,
+          lay: "Sampah perkotaan",
+          status: "normal",
+        },
+        {
+          id: 52,
+          nama: "Bank Sampah Binjai Hijau",
+          jenis: "Bank Sampah",
+          kec: "Binjai Utara",
+          alamat: "Jl. Perintis Kemerdekaan",
+          lat: 3.61,
+          lng: 98.49,
+          lay: "Daur ulang komprehensif",
+          status: "normal",
+        },
+        {
+          id: 53,
+          nama: "TPS Binjai Utara",
+          jenis: "TPS",
+          kec: "Binjai Utara",
+          alamat: "Jl. Gatot Subroto",
+          lat: 3.615,
+          lng: 98.488,
+          lay: "Sampah residensial",
+          status: "warning",
+        },
+        {
+          id: 54,
+          nama: "TPS Binjai Selatan",
+          jenis: "TPS",
+          kec: "Binjai Selatan",
+          alamat: "Jl. Imam Bonjol",
+          lat: 3.59,
+          lng: 98.48,
+          lay: "Sampah organik",
+          status: "normal",
+        },
+        {
+          id: 55,
+          nama: "Bank Sampah Binjai Makmur",
+          jenis: "Bank Sampah",
+          kec: "Binjai Barat",
+          alamat: "Jl. Lintas Sumatera",
+          lat: 3.605,
+          lng: 98.475,
+          lay: "Pengolahan sampah terpadu",
+          status: "normal",
+        },
+        {
+          id: 56,
+          nama: "TPS Binjai Barat",
+          jenis: "TPS",
+          kec: "Binjai Barat",
+          alamat: "Jl. Veteran",
+          lat: 3.608,
+          lng: 98.472,
+          lay: "Sampah komersial",
+          status: "full",
+        },
+        {
+          id: 57,
+          nama: "Depo Binjai",
+          jenis: "Depo",
+          kec: "Binjai Kota",
+          alamat: "Jl. TPA Binjai",
+          lat: 3.595,
+          lng: 98.478,
+          lay: "Depo sampah Binjai",
+          status: "normal",
+        },
+        {
+          id: 58,
+          nama: "Bank Sampah Binjai Sejahtera",
+          jenis: "Bank Sampah",
+          kec: "Binjai Timur",
+          alamat: "Jl. Ahmad Yani",
+          lat: 3.602,
+          lng: 98.495,
+          lay: "Komunitas daur ulang",
+          status: "normal",
+        },
+        {
+          id: 59,
+          nama: "TPS Kebun Lada",
+          jenis: "TPS",
+          kec: "Binjai Kota",
+          alamat: "Jl. Kebun Lada",
+          lat: 3.598,
+          lng: 98.487,
+          lay: "Sampah pasar",
+          status: "normal",
+        },
+        {
+          id: 60,
+          nama: "Bank Sampah Binjai Mandiri",
+          jenis: "Bank Sampah",
+          kec: "Binjai Utara",
+          alamat: "Jl. Diponegoro",
+          lat: 3.612,
+          lng: 98.492,
+          lay: "Daur ulang plastik",
+          status: "normal",
+        },
+        {
+          id: 61,
+          nama: "TPS Suka Maju",
+          jenis: "TPS",
+          kec: "Binjai Selatan",
+          alamat: "Jl. Suka Maju",
+          lat: 3.588,
+          lng: 98.478,
+          lay: "Sampah residensial",
+          status: "warning",
+        },
+        {
+          id: 62,
+          nama: "TPS Rambutan",
+          jenis: "TPS",
+          kec: "Binjai Barat",
+          alamat: "Jl. Rambutan",
+          lat: 3.606,
+          lng: 98.47,
+          lay: "Sampah pertanian",
+          status: "normal",
+        },
+        {
+          id: 63,
+          nama: "Bank Sampah Binjai Lestari",
+          jenis: "Bank Sampah",
+          kec: "Binjai Timur",
+          alamat: "Jl. Lintas Binjai",
+          lat: 3.604,
+          lng: 98.498,
+          lay: "Komposting",
+          status: "normal",
+        },
+        {
+          id: 64,
+          nama: "TPS Padang Masiang",
+          jenis: "TPS",
+          kec: "Binjai Kota",
+          alamat: "Jl. Padang Masiang",
+          lat: 3.597,
+          lng: 98.483,
+          lay: "Sampah komersial",
+          status: "normal",
+        },
+        {
+          id: 65,
+          nama: "Bank Sampah Binjai Raya",
+          jenis: "Bank Sampah",
+          kec: "Binjai Utara",
+          alamat: "Jl. Raya Binjai",
+          lat: 3.614,
+          lng: 98.486,
+          lay: "Pengolahan organik",
+          status: "full",
+        },
+        {
+          id: 66,
+          nama: "TPS Kwala Bingai",
+          jenis: "TPS",
+          kec: "Binjai Barat",
+          alamat: "Jl. Kwala Bingai",
+          lat: 3.61,
+          lng: 98.468,
+          lay: "Sampah perkebunan",
+          status: "normal",
+        },
+        {
+          id: 67,
+          nama: "Bank Sampah Binjai Asri",
+          jenis: "Bank Sampah",
+          kec: "Binjai Selatan",
+          alamat: "Jl. Asri",
+          lat: 3.592,
+          lng: 98.482,
+          lay: "Daur ulang kertas",
+          status: "normal",
+        },
+        {
+          id: 68,
+          nama: "TPS Limau Mungkur",
+          jenis: "TPS",
+          kec: "Binjai Timur",
+          alamat: "Jl. Limau Mungkur",
+          lat: 3.6,
+          lng: 98.5,
+          lay: "Sampah residensial",
+          status: "normal",
+        },
+        {
+          id: 69,
+          nama: "Depo Binjai Utara",
+          jenis: "Depo",
+          kec: "Binjai Utara",
+          alamat: "Jl. TPA Binjai Utara",
+          lat: 3.618,
+          lng: 98.49,
+          lay: "Depo sampah Binjai Utara",
+          status: "normal",
+        },
+        {
+          id: 70,
+          nama: "Bank Sampah Binjai Baru",
+          jenis: "Bank Sampah",
+          kec: "Binjai Kota",
+          alamat: "Jl. Baru",
+          lat: 3.599,
+          lng: 98.484,
+          lay: "Edukasi daur ulang",
+          status: "normal",
+        },
+        {
+          id: 71,
+          nama: "TPS Cengkeh Turi",
+          jenis: "TPS",
+          kec: "Binjai Barat",
+          alamat: "Jl. Cengkeh Turi",
+          lat: 3.607,
+          lng: 98.474,
+          lay: "Sampah pertanian",
+          status: "warning",
+        },
+        {
+          id: 72,
+          nama: "Bank Sampah Binjai Hijau",
+          jenis: "Bank Sampah",
+          kec: "Binjai Timur",
+          alamat: "Jl. Hijau",
+          lat: 3.603,
+          lng: 98.502,
+          lay: "Sampah organik",
+          status: "normal",
+        },
+        {
+          id: 73,
+          nama: "TPS Sei Semayang",
+          jenis: "TPS",
+          kec: "Binjai Selatan",
+          alamat: "Jl. Sei Semayang",
+          lat: 3.586,
+          lng: 98.476,
+          lay: "Sampah permukiman",
+          status: "normal",
+        },
+        {
+          id: 74,
+          nama: "Bank Sampah Binjai Makmur",
+          jenis: "Bank Sampah",
+          kec: "Binjai Kota",
+          alamat: "Jl. Makmur",
+          lat: 3.596,
+          lng: 98.486,
+          lay: "Pengolahan terpadu",
+          status: "normal",
+        },
+        {
+          id: 75,
+          nama: "TPS Tanjung Rejo",
+          jenis: "TPS",
+          kec: "Binjai Utara",
+          alamat: "Jl. Tanjung Rejo",
+          lat: 3.616,
+          lng: 98.494,
+          lay: "Sampah komersial",
+          status: "normal",
+        },
+        {
+          id: 76,
+          nama: "Bank Sampah Binjai Sejahtera",
+          jenis: "Bank Sampah",
+          kec: "Binjai Barat",
+          alamat: "Jl. Sejahtera",
+          lat: 3.609,
+          lng: 98.471,
+          lay: "Daur ulang logam",
+          status: "full",
+        },
+        {
+          id: 77,
+          nama: "TPS Suka Ramai",
+          jenis: "TPS",
+          kec: "Binjai Timur",
+          alamat: "Jl. Suka Ramai",
+          lat: 3.601,
+          lng: 98.504,
+          lay: "Sampah pasar",
+          status: "normal",
+        },
+        {
+          id: 78,
+          nama: "Bank Sampah Binjai Indah",
+          jenis: "Bank Sampah",
+          kec: "Binjai Selatan",
+          alamat: "Jl. Indah",
+          lat: 3.594,
+          lng: 98.479,
+          lay: "Komunitas daur ulang",
+          status: "normal",
+        },
+        {
+          id: 79,
+          nama: "TPS Pagar Merbau",
+          jenis: "TPS",
+          kec: "Binjai Kota",
+          alamat: "Jl. Pagar Merbau",
+          lat: 3.593,
+          lng: 98.481,
+          lay: "Sampah residensial",
+          status: "normal",
+        },
+        {
+          id: 80,
+          nama: "Bank Sampah Binjai Utama",
+          jenis: "Bank Sampah",
+          kec: "Binjai Utara",
+          alamat: "Jl. Utama",
+          lat: 3.613,
+          lng: 98.489,
+          lay: "Pengolahan sampah",
+          status: "normal",
+        },
+        {
+          id: 81,
+          nama: "TPS Sei Kera",
+          jenis: "TPS",
+          kec: "Binjai Barat",
+          alamat: "Jl. Sei Kera",
+          lat: 3.611,
+          lng: 98.469,
+          lay: "Sampah industri",
+          status: "warning",
+        },
+        {
+          id: 82,
+          nama: "Bank Sampah Binjai Bersih",
+          jenis: "Bank Sampah",
+          kec: "Binjai Timur",
+          alamat: "Jl. Bersih",
+          lat: 3.598,
+          lng: 98.506,
+          lay: "Daur ulang komprehensif",
+          status: "normal",
+        },
+        {
+          id: 83,
+          nama: "TPS Padang Bulan",
+          jenis: "TPS",
+          kec: "Binjai Selatan",
+          alamat: "Jl. Padang Bulan",
+          lat: 3.589,
+          lng: 98.477,
+          lay: "Sampah permukiman",
+          status: "normal",
+        },
+        {
+          id: 84,
+          nama: "Bank Sampah Binjai Jaya",
+          jenis: "Bank Sampah",
+          kec: "Binjai Kota",
+          alamat: "Jl. Jaya",
+          lat: 3.595,
+          lng: 98.488,
+          lay: "Edukasi lingkungan",
+          status: "normal",
+        },
+        {
+          id: 85,
+          nama: "TPS Sei Mencirim",
+          jenis: "TPS",
+          kec: "Binjai Utara",
+          alamat: "Jl. Sei Mencirim",
+          lat: 3.617,
+          lng: 98.491,
+          lay: "Sampah pertanian",
+          status: "normal",
+        },
+        {
+          id: 86,
+          nama: "Bank Sampah Binjai Sehat",
+          jenis: "Bank Sampah",
+          kec: "Binjai Barat",
+          alamat: "Jl. Sehat",
+          lat: 3.604,
+          lng: 98.473,
+          lay: "Pengolahan organik",
+          status: "normal",
+        },
+        {
+          id: 87,
+          nama: "TPS Tanjung Sari",
+          jenis: "TPS",
+          kec: "Binjai Timur",
+          alamat: "Jl. Tanjung Sari",
+          lat: 3.605,
+          lng: 98.501,
+          lay: "Sampah komersial",
+          status: "full",
+        },
+        {
+          id: 88,
+          nama: "Bank Sampah Binjai Mulia",
+          jenis: "Bank Sampah",
+          kec: "Binjai Selatan",
+          alamat: "Jl. Mulia",
+          lat: 3.591,
+          lng: 98.48,
+          lay: "Daur ulang plastik",
+          status: "normal",
+        },
+        {
+          id: 89,
+          nama: "TPS Sei Sikambing",
+          jenis: "TPS",
+          kec: "Binjai Kota",
+          alamat: "Jl. Sei Sikambing",
+          lat: 3.594,
+          lng: 98.482,
+          lay: "Sampah residensial",
+          status: "normal",
+        },
+        {
+          id: 90,
+          nama: "Bank Sampah Binjai Harmoni",
+          jenis: "Bank Sampah",
+          kec: "Binjai Utara",
+          alamat: "Jl. Harmoni",
+          lat: 3.611,
+          lng: 98.493,
+          lay: "Komunitas hijau",
+          status: "normal",
+        },
+        {
+          id: 91,
+          nama: "TPS Sei Alas",
+          jenis: "TPS",
+          kec: "Binjai Barat",
+          alamat: "Jl. Sei Alas",
+          lat: 3.608,
+          lng: 98.467,
+          lay: "Sampah perkebunan",
+          status: "normal",
+        },
+        {
+          id: 92,
+          nama: "Bank Sampah Binjai Sentosa",
+          jenis: "Bank Sampah",
+          kec: "Binjai Timur",
+          alamat: "Jl. Sentosa",
+          lat: 3.602,
+          lng: 98.503,
+          lay: "Pengolahan terpadu",
+          status: "normal",
+        },
+        {
+          id: 93,
+          nama: "TPS Sei Dadap",
+          jenis: "TPS",
+          kec: "Binjai Selatan",
+          alamat: "Jl. Sei Dadap",
+          lat: 3.587,
+          lng: 98.475,
+          lay: "Sampah organik",
+          status: "warning",
+        },
+        {
+          id: 94,
+          nama: "Bank Sampah Binjai Sejahtera",
+          jenis: "Bank Sampah",
+          kec: "Binjai Kota",
+          alamat: "Jl. Sejahtera",
+          lat: 3.597,
+          lng: 98.485,
+          lay: "Daur ulang kertas",
+          status: "normal",
+        },
+        {
+          id: 95,
+          nama: "TPS Sei Bingai",
+          jenis: "TPS",
+          kec: "Binjai Utara",
+          alamat: "Jl. Sei Bingai",
+          lat: 3.615,
+          lng: 98.487,
+          lay: "Sampah permukiman",
+          status: "normal",
+        },
+        {
+          id: 96,
+          nama: "Bank Sampah Binjai Lestari",
+          jenis: "Bank Sampah",
+          kec: "Binjai Barat",
+          alamat: "Jl. Lestari",
+          lat: 3.606,
+          lng: 98.472,
+          lay: "Komposting",
+          status: "normal",
+        },
+        {
+          id: 97,
+          nama: "TPS Sei Karang",
+          jenis: "TPS",
+          kec: "Binjai Timur",
+          alamat: "Jl. Sei Karang",
+          lat: 3.6,
+          lng: 98.499,
+          lay: "Sampah komersial",
+          status: "normal",
+        },
+        {
+          id: 98,
+          nama: "Bank Sampah Binjai Mandiri",
+          jenis: "Bank Sampah",
+          kec: "Binjai Selatan",
+          alamat: "Jl. Mandiri",
+          lat: 3.593,
+          lng: 98.478,
+          lay: "Pengolahan sampah",
+          status: "normal",
+        },
+        {
+          id: 99,
+          nama: "TPS Sei Lepan",
+          jenis: "TPS",
+          kec: "Binjai Kota",
+          alamat: "Jl. Sei Lepan",
+          lat: 3.592,
+          lng: 98.484,
+          lay: "Sampah residensial",
+          status: "normal",
+        },
+        {
+          id: 100,
+          nama: "Bank Sampah Binjai Asri",
+          jenis: "Bank Sampah",
+          kec: "Binjai Utara",
+          alamat: "Jl. Asri",
+          lat: 3.614,
+          lng: 98.492,
+          lay: "Daur ulang komprehensif",
+          status: "normal",
+        },
+
+        // ===== TEBING TINGGI (50) - Koordinat: 3.3250, 99.1417 =====
+        {
+          id: 101,
+          nama: "TPS Tebing Tinggi Kota",
+          jenis: "TPS",
+          kec: "Tebing Tinggi Kota",
+          alamat: "Jl. Imam Bonjol",
+          lat: 3.328,
+          lng: 99.162,
+          lay: "Sampah perkotaan",
+          status: "normal",
+        },
+        {
+          id: 102,
+          nama: "Bank Sampah Tebing Tinggi",
+          jenis: "Bank Sampah",
+          kec: "Tebing Tinggi Barat",
+          alamat: "Jl. Jend. Sudirman",
+          lat: 3.33,
+          lng: 99.158,
+          lay: "Daur ulang plastik",
+          status: "normal",
+        },
+        {
+          id: 103,
+          nama: "TPS Tebing Tinggi Barat",
+          jenis: "TPS",
+          kec: "Tebing Tinggi Barat",
+          alamat: "Jl. Diponegoro",
+          lat: 3.325,
+          lng: 99.155,
+          lay: "Sampah residensial",
+          status: "warning",
+        },
+        {
+          id: 104,
+          nama: "TPS Tebing Tinggi Timur",
+          jenis: "TPS",
+          kec: "Tebing Tinggi Timur",
+          alamat: "Jl. Kartini",
+          lat: 3.332,
+          lng: 99.168,
+          lay: "Sampah komersial",
+          status: "normal",
+        },
+        {
+          id: 105,
+          nama: "Bank Sampah Tebing Hijau",
+          jenis: "Bank Sampah",
+          kec: "Tebing Tinggi Selatan",
+          alamat: "Jl. Ahmad Yani",
+          lat: 3.32,
+          lng: 99.16,
+          lay: "Pengolahan organik",
+          status: "normal",
+        },
+        {
+          id: 106,
+          nama: "Depo Tebing Tinggi",
+          jenis: "Depo",
+          kec: "Tebing Tinggi Kota",
+          alamat: "Jl. TPA Regional",
+          lat: 3.335,
+          lng: 99.17,
+          lay: "Depo sampah kota",
+          status: "normal",
+        },
+        {
+          id: 107,
+          nama: "TPS Rambutan",
+          jenis: "TPS",
+          kec: "Rambutan",
+          alamat: "Jl. Lintas Tebing",
+          lat: 3.318,
+          lng: 99.145,
+          lay: "Sampah pertanian",
+          status: "normal",
+        },
+        {
+          id: 108,
+          nama: "Bank Sampah Rambutan",
+          jenis: "Bank Sampah",
+          kec: "Rambutan",
+          alamat: "Jl. Rambutan",
+          lat: 3.315,
+          lng: 99.142,
+          lay: "Daur ulang",
+          status: "normal",
+        },
+        {
+          id: 109,
+          nama: "TPS Bajenis",
+          jenis: "TPS",
+          kec: "Bajenis",
+          alamat: "Jl. Bajenis",
+          lat: 3.34,
+          lng: 99.152,
+          lay: "Sampah permukiman",
+          status: "full",
+        },
+        {
+          id: 110,
+          nama: "Bank Sampah Bajenis",
+          jenis: "Bank Sampah",
+          kec: "Bajenis",
+          alamat: "Jl. Bajenis Raya",
+          lat: 3.338,
+          lng: 99.15,
+          lay: "Komposting",
+          status: "normal",
+        },
+        {
+          id: 111,
+          nama: "TPS Padang Hulu",
+          jenis: "TPS",
+          kec: "Padang Hulu",
+          alamat: "Jl. Padang Hulu",
+          lat: 3.312,
+          lng: 99.165,
+          lay: "Sampah residensial",
+          status: "normal",
+        },
+        {
+          id: 112,
+          nama: "Bank Sampah Padang Hulu",
+          jenis: "Bank Sampah",
+          kec: "Padang Hulu",
+          alamat: "Jl. Hulu",
+          lat: 3.31,
+          lng: 99.163,
+          lay: "Pengolahan sampah",
+          status: "normal",
+        },
+        {
+          id: 113,
+          nama: "TPS Padang Hilir",
+          jenis: "TPS",
+          kec: "Padang Hilir",
+          alamat: "Jl. Padang Hilir",
+          lat: 3.336,
+          lng: 99.175,
+          lay: "Sampah komersial",
+          status: "warning",
+        },
+        {
+          id: 114,
+          nama: "Bank Sampah Padang Hilir",
+          jenis: "Bank Sampah",
+          kec: "Padang Hilir",
+          alamat: "Jl. Hilir",
+          lat: 3.334,
+          lng: 99.173,
+          lay: "Daur ulang plastik",
+          status: "normal",
+        },
+        {
+          id: 115,
+          nama: "TPS Tebing Syahbandar",
+          jenis: "TPS",
+          kec: "Tebing Syahbandar",
+          alamat: "Jl. Syahbandar",
+          lat: 3.322,
+          lng: 99.148,
+          lay: "Sampah pasar",
+          status: "normal",
+        },
+        {
+          id: 116,
+          nama: "Bank Sampah Syahbandar",
+          jenis: "Bank Sampah",
+          kec: "Tebing Syahbandar",
+          alamat: "Jl. Pelabuhan",
+          lat: 3.32,
+          lng: 99.146,
+          lay: "Pengolahan terpadu",
+          status: "normal",
+        },
+        {
+          id: 117,
+          nama: "TPS Sei Rampah",
+          jenis: "TPS",
+          kec: "Sei Rampah",
+          alamat: "Jl. Sei Rampah",
+          lat: 3.308,
+          lng: 99.155,
+          lay: "Sampah pertanian",
+          status: "normal",
+        },
+        {
+          id: 118,
+          nama: "Bank Sampah Sei Rampah",
+          jenis: "Bank Sampah",
+          kec: "Sei Rampah",
+          alamat: "Jl. Rampah",
+          lat: 3.306,
+          lng: 99.153,
+          lay: "Daur ulang",
+          status: "normal",
+        },
+        {
+          id: 119,
+          nama: "TPS Perbaungan",
+          jenis: "TPS",
+          kec: "Perbaungan",
+          alamat: "Jl. Perbaungan",
+          lat: 3.345,
+          lng: 99.16,
+          lay: "Sampah permukiman",
+          status: "normal",
+        },
+        {
+          id: 120,
+          nama: "Bank Sampah Perbaungan",
+          jenis: "Bank Sampah",
+          kec: "Perbaungan",
+          alamat: "Jl. Baungan",
+          lat: 3.343,
+          lng: 99.158,
+          lay: "Komunitas daur ulang",
+          status: "full",
+        },
+        {
+          id: 121,
+          nama: "TPS Tebing Tinggi Utara",
+          jenis: "TPS",
+          kec: "Tebing Tinggi Kota",
+          alamat: "Jl. Utara",
+          lat: 3.33,
+          lng: 99.164,
+          lay: "Sampah residensial",
+          status: "normal",
+        },
+        {
+          id: 122,
+          nama: "Bank Sampah Tebing Mandiri",
+          jenis: "Bank Sampah",
+          kec: "Tebing Tinggi Barat",
+          alamat: "Jl. Mandiri",
+          lat: 3.327,
+          lng: 99.156,
+          lay: "Pengolahan organik",
+          status: "normal",
+        },
+        {
+          id: 123,
+          nama: "TPS Tebing Tinggi Selatan",
+          jenis: "TPS",
+          kec: "Tebing Tinggi Selatan",
+          alamat: "Jl. Selatan",
+          lat: 3.318,
+          lng: 99.158,
+          lay: "Sampah komersial",
+          status: "normal",
+        },
+        {
+          id: 124,
+          nama: "Bank Sampah Tebing Sejahtera",
+          jenis: "Bank Sampah",
+          kec: "Tebing Tinggi Timur",
+          alamat: "Jl. Sejahtera",
+          lat: 3.334,
+          lng: 99.17,
+          lay: "Daur ulang kertas",
+          status: "normal",
+        },
+        {
+          id: 125,
+          nama: "TPS Sei Tuan",
+          jenis: "TPS",
+          kec: "Sei Tuan",
+          alamat: "Jl. Sei Tuan",
+          lat: 3.314,
+          lng: 99.15,
+          lay: "Sampah pertanian",
+          status: "warning",
+        },
+        {
+          id: 126,
+          nama: "Bank Sampah Sei Tuan",
+          jenis: "Bank Sampah",
+          kec: "Sei Tuan",
+          alamat: "Jl. Tuan",
+          lat: 3.312,
+          lng: 99.148,
+          lay: "Pengolahan sampah",
+          status: "normal",
+        },
+        {
+          id: 127,
+          nama: "TPS Tebing Indah",
+          jenis: "TPS",
+          kec: "Tebing Tinggi Kota",
+          alamat: "Jl. Indah",
+          lat: 3.326,
+          lng: 99.166,
+          lay: "Sampah residensial",
+          status: "normal",
+        },
+        {
+          id: 128,
+          nama: "Bank Sampah Tebing Lestari",
+          jenis: "Bank Sampah",
+          kec: "Tebing Tinggi Barat",
+          alamat: "Jl. Lestari",
+          lat: 3.324,
+          lng: 99.154,
+          lay: "Daur ulang komprehensif",
+          status: "normal",
+        },
+        {
+          id: 129,
+          nama: "TPS Tebing Makmur",
+          jenis: "TPS",
+          kec: "Tebing Tinggi Selatan",
+          alamat: "Jl. Makmur",
+          lat: 3.316,
+          lng: 99.156,
+          lay: "Sampah komersial",
+          status: "normal",
+        },
+        {
+          id: 130,
+          nama: "Bank Sampah Tebing Jaya",
+          jenis: "Bank Sampah",
+          kec: "Tebing Tinggi Timur",
+          alamat: "Jl. Jaya",
+          lat: 3.336,
+          lng: 99.172,
+          lay: "Komposting",
+          status: "normal",
+        },
+        {
+          id: 131,
+          nama: "TPS Tebing Bersih",
+          jenis: "TPS",
+          kec: "Tebing Tinggi Kota",
+          alamat: "Jl. Bersih",
+          lat: 3.329,
+          lng: 99.163,
+          lay: "Sampah permukiman",
+          status: "normal",
+        },
+        {
+          id: 132,
+          nama: "Bank Sampah Tebing Hijau",
+          jenis: "Bank Sampah",
+          kec: "Tebing Tinggi Barat",
+          alamat: "Jl. Hijau",
+          lat: 3.326,
+          lng: 99.157,
+          lay: "Pengolahan terpadu",
+          status: "full",
+        },
+        {
+          id: 133,
+          nama: "TPS Tebing Asri",
+          jenis: "TPS",
+          kec: "Tebing Tinggi Selatan",
+          alamat: "Jl. Asri",
+          lat: 3.319,
+          lng: 99.159,
+          lay: "Sampah organik",
+          status: "normal",
+        },
+        {
+          id: 134,
+          nama: "Bank Sampah Tebing Utama",
+          jenis: "Bank Sampah",
+          kec: "Tebing Tinggi Timur",
+          alamat: "Jl. Utama",
+          lat: 3.333,
+          lng: 99.169,
+          lay: "Daur ulang plastik",
+          status: "normal",
+        },
+        {
+          id: 135,
+          nama: "TPS Tebing Sentosa",
+          jenis: "TPS",
+          kec: "Tebing Tinggi Kota",
+          alamat: "Jl. Sentosa",
+          lat: 3.327,
+          lng: 99.165,
+          lay: "Sampah residensial",
+          status: "normal",
+        },
+        {
+          id: 136,
+          nama: "Bank Sampah Tebing Mulia",
+          jenis: "Bank Sampah",
+          kec: "Tebing Tinggi Barat",
+          alamat: "Jl. Mulia",
+          lat: 3.325,
+          lng: 99.155,
+          lay: "Pengolahan sampah",
+          status: "normal",
+        },
+        {
+          id: 137,
+          nama: "TPS Tebing Harmoni",
+          jenis: "TPS",
+          kec: "Tebing Tinggi Selatan",
+          alamat: "Jl. Harmoni",
+          lat: 3.317,
+          lng: 99.157,
+          lay: "Sampah komersial",
+          status: "warning",
+        },
+        {
+          id: 138,
+          nama: "Bank Sampah Tebing Sehat",
+          jenis: "Bank Sampah",
+          kec: "Tebing Tinggi Timur",
+          alamat: "Jl. Sehat",
+          lat: 3.335,
+          lng: 99.171,
+          lay: "Daur ulang kertas",
+          status: "normal",
+        },
+        {
+          id: 139,
+          nama: "TPS Tebing Raya",
+          jenis: "TPS",
+          kec: "Tebing Tinggi Kota",
+          alamat: "Jl. Raya",
+          lat: 3.328,
+          lng: 99.161,
+          lay: "Sampah permukiman",
+          status: "normal",
+        },
+        {
+          id: 140,
+          nama: "Bank Sampah Tebing Baru",
+          jenis: "Bank Sampah",
+          kec: "Tebing Tinggi Barat",
+          alamat: "Jl. Baru",
+          lat: 3.323,
+          lng: 99.153,
+          lay: "Komunitas hijau",
+          status: "normal",
+        },
+        {
+          id: 141,
+          nama: "TPS Tebing Damai",
+          jenis: "TPS",
+          kec: "Tebing Tinggi Selatan",
+          alamat: "Jl. Damai",
+          lat: 3.321,
+          lng: 99.161,
+          lay: "Sampah organik",
+          status: "normal",
+        },
+        {
+          id: 142,
+          nama: "Bank Sampah Tebing Indah",
+          jenis: "Bank Sampah",
+          kec: "Tebing Tinggi Timur",
+          alamat: "Jl. Indah",
+          lat: 3.337,
+          lng: 99.174,
+          lay: "Pengolahan terpadu",
+          status: "normal",
+        },
+        {
+          id: 143,
+          nama: "TPS Tebing Sejahtera",
+          jenis: "TPS",
+          kec: "Tebing Tinggi Kota",
+          alamat: "Jl. Sejahtera",
+          lat: 3.331,
+          lng: 99.167,
+          lay: "Sampah residensial",
+          status: "normal",
+        },
+        {
+          id: 144,
+          nama: "Bank Sampah Tebing Bersih",
+          jenis: "Bank Sampah",
+          kec: "Tebing Tinggi Barat",
+          alamat: "Jl. Bersih",
+          lat: 3.322,
+          lng: 99.152,
+          lay: "Daur ulang komprehensif",
+          status: "full",
+        },
+        {
+          id: 145,
+          nama: "TPS Tebing Lestari",
+          jenis: "TPS",
+          kec: "Tebing Tinggi Selatan",
+          alamat: "Jl. Lestari",
+          lat: 3.315,
+          lng: 99.154,
+          lay: "Sampah komersial",
+          status: "normal",
+        },
+        {
+          id: 146,
+          nama: "Bank Sampah Tebing Makmur",
+          jenis: "Bank Sampah",
+          kec: "Tebing Tinggi Timur",
+          alamat: "Jl. Makmur",
+          lat: 3.339,
+          lng: 99.176,
+          lay: "Pengolahan organik",
+          status: "normal",
+        },
+        {
+          id: 147,
+          nama: "TPS Tebing Jaya",
+          jenis: "TPS",
+          kec: "Tebing Tinggi Kota",
+          alamat: "Jl. Jaya",
+          lat: 3.332,
+          lng: 99.168,
+          lay: "Sampah permukiman",
+          status: "normal",
+        },
+        {
+          id: 148,
+          nama: "Bank Sampah Tebing Asri",
+          jenis: "Bank Sampah",
+          kec: "Tebing Tinggi Barat",
+          alamat: "Jl. Asri",
+          lat: 3.321,
+          lng: 99.151,
+          lay: "Daur ulang plastik",
+          status: "normal",
+        },
+        {
+          id: 149,
+          nama: "TPS Tebing Utama",
+          jenis: "TPS",
+          kec: "Tebing Tinggi Selatan",
+          alamat: "Jl. Utama",
+          lat: 3.313,
+          lng: 99.153,
+          lay: "Sampah organik",
+          status: "warning",
+        },
+        {
+          id: 150,
+          nama: "Bank Sampah Tebing Sentosa",
+          jenis: "Bank Sampah",
+          kec: "Tebing Tinggi Timur",
+          alamat: "Jl. Sentosa",
+          lat: 3.341,
+          lng: 99.178,
+          lay: "Komunitas daur ulang",
+          status: "normal",
+        },
+
+        // ===== PEMATANGSIANTAR (50) - Koordinat: 2.9700, 99.0682 =====
+        {
+          id: 151,
+          nama: "TPS Siantar Barat",
+          jenis: "TPS",
+          kec: "Siantar Barat",
+          alamat: "Jl. Sutomo",
+          lat: 2.96,
+          lng: 99.065,
+          lay: "Sampah perkotaan",
+          status: "normal",
+        },
+        {
+          id: 152,
+          nama: "Bank Sampah Siantar Mandiri",
+          jenis: "Bank Sampah",
+          kec: "Siantar Timur",
+          alamat: "Jl. Merdeka",
+          lat: 2.965,
+          lng: 99.072,
+          lay: "Daur ulang terpadu",
+          status: "normal",
+        },
+        {
+          id: 153,
+          nama: "TPS Siantar Timur",
+          jenis: "TPS",
+          kec: "Siantar Timur",
+          alamat: "Jl. Asahan",
+          lat: 2.962,
+          lng: 99.075,
+          lay: "Sampah residensial",
+          status: "warning",
+        },
+        {
+          id: 154,
+          nama: "TPS Siantar Utara",
+          jenis: "TPS",
+          kec: "Siantar Utara",
+          alamat: "Jl. Balige",
+          lat: 2.97,
+          lng: 99.068,
+          lay: "Sampah komersial",
+          status: "normal",
+        },
+        {
+          id: 155,
+          nama: "Bank Sampah Siantar Hijau",
+          jenis: "Bank Sampah",
+          kec: "Siantar Selatan",
+          alamat: "Jl. Pematang",
+          lat: 2.955,
+          lng: 99.07,
+          lay: "Komposting & daur ulang",
+          status: "full",
+        },
+        {
+          id: 156,
+          nama: "TPS Siantar Selatan",
+          jenis: "TPS",
+          kec: "Siantar Selatan",
+          alamat: "Jl. KH Wahid Hasyim",
+          lat: 2.952,
+          lng: 99.067,
+          lay: "Sampah organik",
+          status: "normal",
+        },
+        {
+          id: 157,
+          nama: "Depo Siantar",
+          jenis: "Depo",
+          kec: "Siantar Barat",
+          alamat: "Jl. TPA Siantar",
+          lat: 2.958,
+          lng: 99.06,
+          lay: "Depo sampah Siantar",
+          status: "normal",
+        },
+        {
+          id: 158,
+          nama: "Bank Sampah Siantar Sejahtera",
+          jenis: "Bank Sampah",
+          kec: "Siantar Marihat",
+          alamat: "Jl. Imam Bonjol",
+          lat: 2.968,
+          lng: 99.073,
+          lay: "Pengolahan sampah",
+          status: "normal",
+        },
+        {
+          id: 159,
+          nama: "TPS Martoba",
+          jenis: "TPS",
+          kec: "Martoba",
+          alamat: "Jl. Martoba",
+          lat: 2.975,
+          lng: 99.08,
+          lay: "Sampah permukiman",
+          status: "normal",
+        },
+        {
+          id: 160,
+          nama: "Bank Sampah Martoba",
+          jenis: "Bank Sampah",
+          kec: "Martoba",
+          alamat: "Jl. Raya Martoba",
+          lat: 2.973,
+          lng: 99.078,
+          lay: "Daur ulang",
+          status: "normal",
+        },
+        {
+          id: 161,
+          nama: "TPS Proklamasi",
+          jenis: "TPS",
+          kec: "Proklamasi",
+          alamat: "Jl. Proklamasi",
+          lat: 2.958,
+          lng: 99.055,
+          lay: "Sampah residensial",
+          status: "warning",
+        },
+        {
+          id: 162,
+          nama: "Bank Sampah Proklamasi",
+          jenis: "Bank Sampah",
+          kec: "Proklamasi",
+          alamat: "Jl. Merdeka",
+          lat: 2.956,
+          lng: 99.053,
+          lay: "Pengolahan organik",
+          status: "normal",
+        },
+        {
+          id: 163,
+          nama: "TPS Siantar Marihat",
+          jenis: "TPS",
+          kec: "Siantar Marihat",
+          alamat: "Jl. Marihat",
+          lat: 2.966,
+          lng: 99.076,
+          lay: "Sampah komersial",
+          status: "normal",
+        },
+        {
+          id: 164,
+          nama: "Bank Sampah Marihat",
+          jenis: "Bank Sampah",
+          kec: "Siantar Marihat",
+          alamat: "Jl. Raya Marihat",
+          lat: 2.964,
+          lng: 99.074,
+          lay: "Daur ulang plastik",
+          status: "normal",
+        },
+        {
+          id: 165,
+          nama: "TPS Siantar Timur Laut",
+          jenis: "TPS",
+          kec: "Siantar Timur",
+          alamat: "Jl. Timur Laut",
+          lat: 2.969,
+          lng: 99.082,
+          lay: "Sampah permukiman",
+          status: "normal",
+        },
+        {
+          id: 166,
+          nama: "Bank Sampah Timur Laut",
+          jenis: "Bank Sampah",
+          kec: "Siantar Timur",
+          alamat: "Jl. Laut",
+          lat: 2.967,
+          lng: 99.08,
+          lay: "Komposting",
+          status: "normal",
+        },
+        {
+          id: 167,
+          nama: "TPS Siantar Barat Daya",
+          jenis: "TPS",
+          kec: "Siantar Barat",
+          alamat: "Jl. Barat Daya",
+          lat: 2.954,
+          lng: 99.058,
+          lay: "Sampah organik",
+          status: "full",
+        },
+        {
+          id: 168,
+          nama: "Bank Sampah Barat Daya",
+          jenis: "Bank Sampah",
+          kec: "Siantar Barat",
+          alamat: "Jl. Daya",
+          lat: 2.952,
+          lng: 99.056,
+          lay: "Pengolahan terpadu",
+          status: "normal",
+        },
+        {
+          id: 169,
+          nama: "TPS Siantar Selatan Barat",
+          jenis: "TPS",
+          kec: "Siantar Selatan",
+          alamat: "Jl. Selatan Barat",
+          lat: 2.948,
+          lng: 99.062,
+          lay: "Sampah residensial",
+          status: "normal",
+        },
+        {
+          id: 170,
+          nama: "Bank Sampah Selatan Barat",
+          jenis: "Bank Sampah",
+          kec: "Siantar Selatan",
+          alamat: "Jl. Barat",
+          lat: 2.946,
+          lng: 99.06,
+          lay: "Daur ulang kertas",
+          status: "normal",
+        },
+        {
+          id: 171,
+          nama: "TPS Siantar Utara Timur",
+          jenis: "TPS",
+          kec: "Siantar Utara",
+          alamat: "Jl. Utara Timur",
+          lat: 2.978,
+          lng: 99.075,
+          lay: "Sampah komersial",
+          status: "normal",
+        },
+        {
+          id: 172,
+          nama: "Bank Sampah Utara Timur",
+          jenis: "Bank Sampah",
+          kec: "Siantar Utara",
+          alamat: "Jl. Timur",
+          lat: 2.976,
+          lng: 99.073,
+          lay: "Pengolahan sampah",
+          status: "normal",
+        },
+        {
+          id: 173,
+          nama: "TPS Siantar Kota",
+          jenis: "TPS",
+          kec: "Siantar Barat",
+          alamat: "Jl. Kota",
+          lat: 2.959,
+          lng: 99.063,
+          lay: "Sampah perkotaan",
+          status: "warning",
+        },
+        {
+          id: 174,
+          nama: "Bank Sampah Siantar Kota",
+          jenis: "Bank Sampah",
+          kec: "Siantar Barat",
+          alamat: "Jl. Pusat Kota",
+          lat: 2.957,
+          lng: 99.061,
+          lay: "Daur ulang komprehensif",
+          status: "normal",
+        },
+        {
+          id: 175,
+          nama: "TPS Siantar Pasar",
+          jenis: "TPS",
+          kec: "Siantar Timur",
+          alamat: "Jl. Pasar",
+          lat: 2.963,
+          lng: 99.077,
+          lay: "Sampah pasar",
+          status: "normal",
+        },
+        {
+          id: 176,
+          nama: "Bank Sampah Pasar Siantar",
+          jenis: "Bank Sampah",
+          kec: "Siantar Timur",
+          alamat: "Jl. Pasar Raya",
+          lat: 2.961,
+          lng: 99.075,
+          lay: "Pengolahan organik",
+          status: "normal",
+        },
+        {
+          id: 177,
+          nama: "TPS Siantar Pelabuhan",
+          jenis: "TPS",
+          kec: "Siantar Selatan",
+          alamat: "Jl. Pelabuhan",
+          lat: 2.95,
+          lng: 99.065,
+          lay: "Sampah industri",
+          status: "normal",
+        },
+        {
+          id: 178,
+          nama: "Bank Sampah Pelabuhan",
+          jenis: "Bank Sampah",
+          kec: "Siantar Selatan",
+          alamat: "Jl. Dermaga",
+          lat: 2.948,
+          lng: 99.063,
+          lay: "Daur ulang",
+          status: "full",
+        },
+        {
+          id: 179,
+          nama: "TPS Siantar Stasiun",
+          jenis: "TPS",
+          kec: "Siantar Utara",
+          alamat: "Jl. Stasiun",
+          lat: 2.972,
+          lng: 99.07,
+          lay: "Sampah komersial",
+          status: "normal",
+        },
+        {
+          id: 180,
+          nama: "Bank Sampah Stasiun",
+          jenis: "Bank Sampah",
+          kec: "Siantar Utara",
+          alamat: "Jl. Kereta",
+          lat: 2.97,
+          lng: 99.068,
+          lay: "Pengolahan terpadu",
+          status: "normal",
+        },
+        {
+          id: 181,
+          nama: "TPS Siantar Terminal",
+          jenis: "TPS",
+          kec: "Siantar Barat",
+          alamat: "Jl. Terminal",
+          lat: 2.956,
+          lng: 99.059,
+          lay: "Sampah permukiman",
+          status: "normal",
+        },
+        {
+          id: 182,
+          nama: "Bank Sampah Terminal",
+          jenis: "Bank Sampah",
+          kec: "Siantar Barat",
+          alamat: "Jl. Bus",
+          lat: 2.954,
+          lng: 99.057,
+          lay: "Daur ulang plastik",
+          status: "normal",
+        },
+        {
+          id: 183,
+          nama: "TPS Siantar RSUD",
+          jenis: "TPS",
+          kec: "Siantar Timur",
+          alamat: "Jl. RSUD",
+          lat: 2.964,
+          lng: 99.078,
+          lay: "Sampah medis",
+          status: "warning",
+        },
+        {
+          id: 184,
+          nama: "Bank Sampah RSUD",
+          jenis: "Bank Sampah",
+          kec: "Siantar Timur",
+          alamat: "Jl. Rumah Sakit",
+          lat: 2.962,
+          lng: 99.076,
+          lay: "Pengolahan khusus",
+          status: "normal",
+        },
+        {
+          id: 185,
+          nama: "TPS Siantar Kampus",
+          jenis: "TPS",
+          kec: "Siantar Selatan",
+          alamat: "Jl. Kampus",
+          lat: 2.951,
+          lng: 99.066,
+          lay: "Sampah kampus",
+          status: "normal",
+        },
+        {
+          id: 186,
+          nama: "Bank Sampah Kampus",
+          jenis: "Bank Sampah",
+          kec: "Siantar Selatan",
+          alamat: "Jl. Universitas",
+          lat: 2.949,
+          lng: 99.064,
+          lay: "Daur ulang kertas",
+          status: "normal",
+        },
+        {
+          id: 187,
+          nama: "TPS Siantar Mall",
+          jenis: "TPS",
+          kec: "Siantar Utara",
+          alamat: "Jl. Mall",
+          lat: 2.974,
+          lng: 99.072,
+          lay: "Sampah komersial",
+          status: "normal",
+        },
+        {
+          id: 188,
+          nama: "Bank Sampah Mall",
+          jenis: "Bank Sampah",
+          kec: "Siantar Utara",
+          alamat: "Jl. Belanja",
+          lat: 2.972,
+          lng: 99.07,
+          lay: "Pengolahan terpadu",
+          status: "normal",
+        },
+        {
+          id: 189,
+          nama: "TPS Siantar Hotel",
+          jenis: "TPS",
+          kec: "Siantar Barat",
+          alamat: "Jl. Hotel",
+          lat: 2.955,
+          lng: 99.058,
+          lay: "Sampah hospitality",
+          status: "normal",
+        },
+        {
+          id: 190,
+          nama: "Bank Sampah Hotel",
+          jenis: "Bank Sampah",
+          kec: "Siantar Barat",
+          alamat: "Jl. Pariwisata",
+          lat: 2.953,
+          lng: 99.056,
+          lay: "Daur ulang komprehensif",
+          status: "full",
+        },
+        {
+          id: 191,
+          nama: "TPS Siantar Sport",
+          jenis: "TPS",
+          kec: "Siantar Timur",
+          alamat: "Jl. Sport",
+          lat: 2.965,
+          lng: 99.079,
+          lay: "Sampah event",
+          status: "normal",
+        },
+        {
+          id: 192,
+          nama: "Bank Sampah Sport",
+          jenis: "Bank Sampah",
+          kec: "Siantar Timur",
+          alamat: "Jl. Olahraga",
+          lat: 2.963,
+          lng: 99.077,
+          lay: "Pengolahan organik",
+          status: "normal",
+        },
+        {
+          id: 193,
+          nama: "TPS Siantar Culture",
+          jenis: "TPS",
+          kec: "Siantar Selatan",
+          alamat: "Jl. Culture",
+          lat: 2.947,
+          lng: 99.061,
+          lay: "Sampah budaya",
+          status: "normal",
+        },
+        {
+          id: 194,
+          nama: "Bank Sampah Culture",
+          jenis: "Bank Sampah",
+          kec: "Siantar Selatan",
+          alamat: "Jl. Seni",
+          lat: 2.945,
+          lng: 99.059,
+          lay: "Daur ulang",
+          status: "normal",
+        },
+        {
+          id: 195,
+          nama: "TPS Siantar Green",
+          jenis: "TPS",
+          kec: "Siantar Utara",
+          alamat: "Jl. Green",
+          lat: 2.977,
+          lng: 99.074,
+          lay: "Sampah hijau",
+          status: "warning",
+        },
+        {
+          id: 196,
+          nama: "Bank Sampah Green",
+          jenis: "Bank Sampah",
+          kec: "Siantar Utara",
+          alamat: "Jl. Eco",
+          lat: 2.975,
+          lng: 99.072,
+          lay: "Pengolahan ramah lingkungan",
+          status: "normal",
+        },
+        {
+          id: 197,
+          nama: "TPS Siantar Smart",
+          jenis: "TPS",
+          kec: "Siantar Barat",
+          alamat: "Jl. Smart",
+          lat: 2.957,
+          lng: 99.06,
+          lay: "Sampah digital",
+          status: "normal",
+        },
+        {
+          id: 198,
+          nama: "Bank Sampah Smart",
+          jenis: "Bank Sampah",
+          kec: "Siantar Barat",
+          alamat: "Jl. Tech",
+          lat: 2.955,
+          lng: 99.058,
+          lay: "Daur ulang elektronik",
+          status: "normal",
+        },
+        {
+          id: 199,
+          nama: "TPS Siantar Future",
+          jenis: "TPS",
+          kec: "Siantar Timur",
+          alamat: "Jl. Future",
+          lat: 2.966,
+          lng: 99.08,
+          lay: "Sampah inovasi",
+          status: "normal",
+        },
+        {
+          id: 200,
+          nama: "Bank Sampah Future",
+          jenis: "Bank Sampah",
+          kec: "Siantar Timur",
+          alamat: "Jl. Innovation",
+          lat: 2.964,
+          lng: 99.078,
+          lay: "Pengolahan modern",
+          status: "normal",
+        },
+
+        // ===== SIBOLGA (50) - Koordinat: 1.7427, 98.7792 =====
+        {
+          id: 201,
+          nama: "TPS Sibolga Kota",
+          jenis: "TPS",
+          kec: "Sibolga Kota",
+          alamat: "Jl. Sutomo",
+          lat: 1.743,
+          lng: 98.779,
+          lay: "Sampah kota pantai",
+          status: "normal",
+        },
+        {
+          id: 202,
+          nama: "Bank Sampah Sibolga",
+          jenis: "Bank Sampah",
+          kec: "Sibolga Utara",
+          alamat: "Jl. Merdeka",
+          lat: 1.748,
+          lng: 98.775,
+          lay: "Daur ulang pesisir",
+          status: "normal",
+        },
+        {
+          id: 203,
+          nama: "TPS Sibolga Utara",
+          jenis: "TPS",
+          kec: "Sibolga Utara",
+          alamat: "Jl. Pandan",
+          lat: 1.75,
+          lng: 98.78,
+          lay: "Sampah residensial",
+          status: "normal",
+        },
+        {
+          id: 204,
+          nama: "TPS Sibolga Selatan",
+          jenis: "TPS",
+          kec: "Sibolga Selatan",
+          alamat: "Jl. Khatib Sulaiman",
+          lat: 1.738,
+          lng: 98.776,
+          lay: "Sampah komersial",
+          status: "full",
+        },
+        {
+          id: 205,
+          nama: "Bank Sampah Sibolga Hijau",
+          jenis: "Bank Sampah",
+          kec: "Sibolga Barat",
+          alamat: "Jl. Pahlawan",
+          lat: 1.74,
+          lng: 98.772,
+          lay: "Pengolahan sampah laut",
+          status: "normal",
+        },
+        {
+          id: 206,
+          nama: "Depo Sibolga",
+          jenis: "Depo",
+          kec: "Sibolga Sambas",
+          alamat: "Jl. TPA Sibolga",
+          lat: 1.745,
+          lng: 98.785,
+          lay: "Depo sampah Sibolga",
+          status: "normal",
+        },
+        {
+          id: 207,
+          nama: "TPS Sibolga Timur",
+          jenis: "TPS",
+          kec: "Sibolga Timur",
+          alamat: "Jl. Timur",
+          lat: 1.746,
+          lng: 98.782,
+          lay: "Sampah permukiman",
+          status: "normal",
+        },
+        {
+          id: 208,
+          nama: "Bank Sampah Sibolga Timur",
+          jenis: "Bank Sampah",
+          kec: "Sibolga Timur",
+          alamat: "Jl. Raya Timur",
+          lat: 1.744,
+          lng: 98.78,
+          lay: "Daur ulang",
+          status: "normal",
+        },
+        {
+          id: 209,
+          nama: "TPS Sibolga Pelabuhan",
+          jenis: "TPS",
+          kec: "Sibolga Kota",
+          alamat: "Jl. Pelabuhan",
+          lat: 1.741,
+          lng: 98.777,
+          lay: "Sampah pelabuhan",
+          status: "warning",
+        },
+        {
+          id: 210,
+          nama: "Bank Sampah Pelabuhan",
+          jenis: "Bank Sampah",
+          kec: "Sibolga Kota",
+          alamat: "Jl. Dermaga",
+          lat: 1.739,
+          lng: 98.775,
+          lay: "Pengolahan pesisir",
+          status: "normal",
+        },
+        {
+          id: 211,
+          nama: "TPS Sibolga Pasar",
+          jenis: "TPS",
+          kec: "Sibolga Selatan",
+          alamat: "Jl. Pasar",
+          lat: 1.736,
+          lng: 98.774,
+          lay: "Sampah pasar",
+          status: "normal",
+        },
+        {
+          id: 212,
+          nama: "Bank Sampah Pasar Sibolga",
+          jenis: "Bank Sampah",
+          kec: "Sibolga Selatan",
+          alamat: "Jl. Pasar Raya",
+          lat: 1.734,
+          lng: 98.772,
+          lay: "Daur ulang organik",
+          status: "normal",
+        },
+        {
+          id: 213,
+          nama: "TPS Sibolga Pantai",
+          jenis: "TPS",
+          kec: "Sibolga Barat",
+          alamat: "Jl. Pantai",
+          lat: 1.742,
+          lng: 98.77,
+          lay: "Sampah wisata",
+          status: "normal",
+        },
+        {
+          id: 214,
+          nama: "Bank Sampah Pantai",
+          jenis: "Bank Sampah",
+          kec: "Sibolga Barat",
+          alamat: "Jl. Pesisir",
+          lat: 1.74,
+          lng: 98.768,
+          lay: "Pengolahan sampah laut",
+          status: "full",
+        },
+        {
+          id: 215,
+          nama: "TPS Sibolga Industri",
+          jenis: "TPS",
+          kec: "Sibolga Utara",
+          alamat: "Jl. Industri",
+          lat: 1.752,
+          lng: 98.783,
+          lay: "Sampah industri",
+          status: "normal",
+        },
+        {
+          id: 216,
+          nama: "Bank Sampah Industri",
+          jenis: "Bank Sampah",
+          kec: "Sibolga Utara",
+          alamat: "Jl. Pabrik",
+          lat: 1.75,
+          lng: 98.781,
+          lay: "Daur ulang industri",
+          status: "normal",
+        },
+        {
+          id: 217,
+          nama: "TPS Sibolga RSUD",
+          jenis: "TPS",
+          kec: "Sibolga Kota",
+          alamat: "Jl. RSUD",
+          lat: 1.745,
+          lng: 98.781,
+          lay: "Sampah medis",
+          status: "warning",
+        },
+        {
+          id: 218,
+          nama: "Bank Sampah RSUD",
+          jenis: "Bank Sampah",
+          kec: "Sibolga Kota",
+          alamat: "Jl. Rumah Sakit",
+          lat: 1.743,
+          lng: 98.779,
+          lay: "Pengolahan khusus",
+          status: "normal",
+        },
+        {
+          id: 219,
+          nama: "TPS Sibolga Kampus",
+          jenis: "TPS",
+          kec: "Sibolga Selatan",
+          alamat: "Jl. Kampus",
+          lat: 1.737,
+          lng: 98.773,
+          lay: "Sampah kampus",
+          status: "normal",
+        },
+        {
+          id: 220,
+          nama: "Bank Sampah Kampus",
+          jenis: "Bank Sampah",
+          kec: "Sibolga Selatan",
+          alamat: "Jl. Universitas",
+          lat: 1.735,
+          lng: 98.771,
+          lay: "Daur ulang kertas",
+          status: "normal",
+        },
+        {
+          id: 221,
+          nama: "TPS Sibolga Terminal",
+          jenis: "TPS",
+          kec: "Sibolga Timur",
+          alamat: "Jl. Terminal",
+          lat: 1.748,
+          lng: 98.784,
+          lay: "Sampah transportasi",
+          status: "normal",
+        },
+        {
+          id: 222,
+          nama: "Bank Sampah Terminal",
+          jenis: "Bank Sampah",
+          kec: "Sibolga Timur",
+          alamat: "Jl. Bus",
+          lat: 1.746,
+          lng: 98.782,
+          lay: "Pengolahan terpadu",
+          status: "normal",
+        },
+        {
+          id: 223,
+          nama: "TPS Sibolga Hotel",
+          jenis: "TPS",
+          kec: "Sibolga Barat",
+          alamat: "Jl. Hotel",
+          lat: 1.738,
+          lng: 98.769,
+          lay: "Sampah hospitality",
+          status: "normal",
+        },
+        {
+          id: 224,
+          nama: "Bank Sampah Hotel",
+          jenis: "Bank Sampah",
+          kec: "Sibolga Barat",
+          alamat: "Jl. Pariwisata",
+          lat: 1.736,
+          lng: 98.767,
+          lay: "Daur ulang komprehensif",
+          status: "normal",
+        },
+        {
+          id: 225,
+          nama: "TPS Sibolga Mall",
+          jenis: "TPS",
+          kec: "Sibolga Kota",
+          alamat: "Jl. Mall",
+          lat: 1.744,
+          lng: 98.78,
+          lay: "Sampah komersial",
+          status: "full",
+        },
+        {
+          id: 226,
+          nama: "Bank Sampah Mall",
+          jenis: "Bank Sampah",
+          kec: "Sibolga Kota",
+          alamat: "Jl. Belanja",
+          lat: 1.742,
+          lng: 98.778,
+          lay: "Pengolahan modern",
+          status: "normal",
+        },
+        {
+          id: 227,
+          nama: "TPS Sibolga Sport",
+          jenis: "TPS",
+          kec: "Sibolga Utara",
+          alamat: "Jl. Sport",
+          lat: 1.751,
+          lng: 98.782,
+          lay: "Sampah event",
+          status: "normal",
+        },
+        {
+          id: 228,
+          nama: "Bank Sampah Sport",
+          jenis: "Bank Sampah",
+          kec: "Sibolga Utara",
+          alamat: "Jl. Olahraga",
+          lat: 1.749,
+          lng: 98.78,
+          lay: "Daur ulang",
+          status: "normal",
+        },
+        {
+          id: 229,
+          nama: "TPS Sibolga Culture",
+          jenis: "TPS",
+          kec: "Sibolga Selatan",
+          alamat: "Jl. Culture",
+          lat: 1.733,
+          lng: 98.77,
+          lay: "Sampah budaya",
+          status: "normal",
+        },
+        {
+          id: 230,
+          nama: "Bank Sampah Culture",
+          jenis: "Bank Sampah",
+          kec: "Sibolga Selatan",
+          alamat: "Jl. Seni",
+          lat: 1.731,
+          lng: 98.768,
+          lay: "Pengolahan organik",
+          status: "normal",
+        },
+        {
+          id: 231,
+          nama: "TPS Sibolga Green",
+          jenis: "TPS",
+          kec: "Sibolga Timur",
+          alamat: "Jl. Green",
+          lat: 1.749,
+          lng: 98.785,
+          lay: "Sampah hijau",
+          status: "warning",
+        },
+        {
+          id: 232,
+          nama: "Bank Sampah Green",
+          jenis: "Bank Sampah",
+          kec: "Sibolga Timur",
+          alamat: "Jl. Eco",
+          lat: 1.747,
+          lng: 98.783,
+          lay: "Daur ulang ramah lingkungan",
+          status: "normal",
+        },
+        {
+          id: 233,
+          nama: "TPS Sibolga Smart",
+          jenis: "TPS",
+          kec: "Sibolga Barat",
+          alamat: "Jl. Smart",
+          lat: 1.739,
+          lng: 98.771,
+          lay: "Sampah digital",
+          status: "normal",
+        },
+        {
+          id: 234,
+          nama: "Bank Sampah Smart",
+          jenis: "Bank Sampah",
+          kec: "Sibolga Barat",
+          alamat: "Jl. Tech",
+          lat: 1.737,
+          lng: 98.769,
+          lay: "Pengolahan elektronik",
+          status: "normal",
+        },
+        {
+          id: 235,
+          nama: "TPS Sibolga Future",
+          jenis: "TPS",
+          kec: "Sibolga Kota",
+          alamat: "Jl. Future",
+          lat: 1.746,
+          lng: 98.782,
+          lay: "Sampah inovasi",
+          status: "normal",
+        },
+        {
+          id: 236,
+          nama: "Bank Sampah Future",
+          jenis: "Bank Sampah",
+          kec: "Sibolga Kota",
+          alamat: "Jl. Innovation",
+          lat: 1.744,
+          lng: 98.78,
+          lay: "Daur ulang modern",
+          status: "full",
+        },
+        {
+          id: 237,
+          nama: "TPS Sibolga Marina",
+          jenis: "TPS",
+          kec: "Sibolga Selatan",
+          alamat: "Jl. Marina",
+          lat: 1.732,
+          lng: 98.769,
+          lay: "Sampah maritim",
+          status: "normal",
+        },
+        {
+          id: 238,
+          nama: "Bank Sampah Marina",
+          jenis: "Bank Sampah",
+          kec: "Sibolga Selatan",
+          alamat: "Jl. Pelabuhan",
+          lat: 1.73,
+          lng: 98.767,
+          lay: "Pengolahan pesisir",
+          status: "normal",
+        },
+        {
+          id: 239,
+          nama: "TPS Sibolga Fishing",
+          jenis: "TPS",
+          kec: "Sibolga Timur",
+          alamat: "Jl. Fishing",
+          lat: 1.75,
+          lng: 98.786,
+          lay: "Sampah perikanan",
+          status: "normal",
+        },
+        {
+          id: 240,
+          nama: "Bank Sampah Fishing",
+          jenis: "Bank Sampah",
+          kec: "Sibolga Timur",
+          alamat: "Jl. Nelayan",
+          lat: 1.748,
+          lng: 98.784,
+          lay: "Daur ulang hasil laut",
+          status: "normal",
+        },
+        {
+          id: 241,
+          nama: "TPS Sibolga Trade",
+          jenis: "TPS",
+          kec: "Sibolga Utara",
+          alamat: "Jl. Trade",
+          lat: 1.753,
+          lng: 98.784,
+          lay: "Sampah perdagangan",
+          status: "warning",
+        },
+        {
+          id: 242,
+          nama: "Bank Sampah Trade",
+          jenis: "Bank Sampah",
+          kec: "Sibolga Utara",
+          alamat: "Jl. Dagang",
+          lat: 1.751,
+          lng: 98.782,
+          lay: "Pengolahan komersial",
+          status: "normal",
+        },
+        {
+          id: 243,
+          nama: "TPS Sibolga Logistics",
+          jenis: "TPS",
+          kec: "Sibolga Barat",
+          alamat: "Jl. Logistics",
+          lat: 1.741,
+          lng: 98.773,
+          lay: "Sampah logistik",
+          status: "normal",
+        },
+        {
+          id: 244,
+          nama: "Bank Sampah Logistics",
+          jenis: "Bank Sampah",
+          kec: "Sibolga Barat",
+          alamat: "Jl. Gudang",
+          lat: 1.739,
+          lng: 98.771,
+          lay: "Daur ulang kemasan",
+          status: "normal",
+        },
+        {
+          id: 245,
+          nama: "TPS Sibolga Energy",
+          jenis: "TPS",
+          kec: "Sibolga Kota",
+          alamat: "Jl. Energy",
+          lat: 1.747,
+          lng: 98.783,
+          lay: "Sampah energi",
+          status: "normal",
+        },
+        {
+          id: 246,
+          nama: "Bank Sampah Energy",
+          jenis: "Bank Sampah",
+          kec: "Sibolga Kota",
+          alamat: "Jl. Power",
+          lat: 1.745,
+          lng: 98.781,
+          lay: "Pengolahan limbah",
+          status: "normal",
+        },
+        {
+          id: 247,
+          nama: "TPS Sibolga Water",
+          jenis: "TPS",
+          kec: "Sibolga Selatan",
+          alamat: "Jl. Water",
+          lat: 1.734,
+          lng: 98.772,
+          lay: "Sampah air",
+          status: "full",
+        },
+        {
+          id: 248,
+          nama: "Bank Sampah Water",
+          jenis: "Bank Sampah",
+          kec: "Sibolga Selatan",
+          alamat: "Jl. Sungai",
+          lat: 1.732,
+          lng: 98.77,
+          lay: "Daur ulang air",
+          status: "normal",
+        },
+        {
+          id: 249,
+          nama: "TPS Sibolga Air",
+          jenis: "TPS",
+          kec: "Sibolga Timur",
+          alamat: "Jl. Air",
+          lat: 1.752,
+          lng: 98.787,
+          lay: "Sampah udara",
+          status: "normal",
+        },
+        {
+          id: 250,
+          nama: "Bank Sampah Air",
+          jenis: "Bank Sampah",
+          kec: "Sibolga Timur",
+          alamat: "Jl. Langit",
+          lat: 1.75,
+          lng: 98.785,
+          lay: "Pengolahan emisi",
+          status: "normal",
+        },
+
+        // ===== TANJUNGBALAI (50) - Koordinat: 2.9670, 99.8000 =====
+        {
+          id: 251,
+          nama: "TPS Tanjung Balai",
+          jenis: "TPS",
+          kec: "Tanjung Balai Selatan",
+          alamat: "Jl. Jend. Sudirman",
+          lat: 2.967,
+          lng: 99.8,
+          lay: "Sampah kota pelabuhan",
+          status: "normal",
+        },
+        {
+          id: 252,
+          nama: "Bank Sampah Tanjung Balai",
+          jenis: "Bank Sampah",
+          kec: "Tanjung Balai Utara",
+          alamat: "Jl. Ahmad Yani",
+          lat: 2.972,
+          lng: 99.798,
+          lay: "Daur ulang",
+          status: "normal",
+        },
+        {
+          id: 253,
+          nama: "TPS Tanjung Balai Utara",
+          jenis: "TPS",
+          kec: "Tanjung Balai Utara",
+          alamat: "Jl. Diponegoro",
+          lat: 2.975,
+          lng: 99.802,
+          lay: "Sampah residensial",
+          status: "warning",
+        },
+        {
+          id: 254,
+          nama: "TPS Sei Kepayang",
+          jenis: "TPS",
+          kec: "Sei Kepayang",
+          alamat: "Jl. Lintas Timur",
+          lat: 2.96,
+          lng: 99.81,
+          lay: "Sampah pertanian",
+          status: "normal",
+        },
+        {
+          id: 255,
+          nama: "Depo Tanjung Balai",
+          jenis: "Depo",
+          kec: "Tanjung Balai Selatan",
+          alamat: "Jl. TPA Tanjung Balai",
+          lat: 2.963,
+          lng: 99.795,
+          lay: "Depo sampah",
+          status: "normal",
+        },
+        {
+          id: 256,
+          nama: "TPS Tanjung Balai Timur",
+          jenis: "TPS",
+          kec: "Tanjung Balai Timur",
+          alamat: "Jl. Timur",
+          lat: 2.97,
+          lng: 99.805,
+          lay: "Sampah permukiman",
+          status: "normal",
+        },
+        {
+          id: 257,
+          nama: "Bank Sampah Tanjung Timur",
+          jenis: "Bank Sampah",
+          kec: "Tanjung Balai Timur",
+          alamat: "Jl. Raya Timur",
+          lat: 2.968,
+          lng: 99.803,
+          lay: "Daur ulang",
+          status: "normal",
+        },
+        {
+          id: 258,
+          nama: "TPS Tanjung Balai Barat",
+          jenis: "TPS",
+          kec: "Tanjung Balai Barat",
+          alamat: "Jl. Barat",
+          lat: 2.964,
+          lng: 99.795,
+          lay: "Sampah komersial",
+          status: "full",
+        },
+        {
+          id: 259,
+          nama: "Bank Sampah Tanjung Barat",
+          jenis: "Bank Sampah",
+          kec: "Tanjung Balai Barat",
+          alamat: "Jl. Raya Barat",
+          lat: 2.962,
+          lng: 99.793,
+          lay: "Pengolahan terpadu",
+          status: "normal",
+        },
+        {
+          id: 260,
+          nama: "TPS Tanjung Balai Pelabuhan",
+          jenis: "TPS",
+          kec: "Tanjung Balai Selatan",
+          alamat: "Jl. Pelabuhan",
+          lat: 2.965,
+          lng: 99.797,
+          lay: "Sampah pelabuhan",
+          status: "normal",
+        },
+        {
+          id: 261,
+          nama: "Bank Sampah Pelabuhan",
+          jenis: "Bank Sampah",
+          kec: "Tanjung Balai Selatan",
+          alamat: "Jl. Dermaga",
+          lat: 2.963,
+          lng: 99.795,
+          lay: "Daur ulang pesisir",
+          status: "normal",
+        },
+        {
+          id: 262,
+          nama: "TPS Tanjung Balai Pasar",
+          jenis: "TPS",
+          kec: "Tanjung Balai Utara",
+          alamat: "Jl. Pasar",
+          lat: 2.974,
+          lng: 99.801,
+          lay: "Sampah pasar",
+          status: "warning",
+        },
+        {
+          id: 263,
+          nama: "Bank Sampah Pasar Tanjung",
+          jenis: "Bank Sampah",
+          kec: "Tanjung Balai Utara",
+          alamat: "Jl. Pasar Raya",
+          lat: 2.972,
+          lng: 99.799,
+          lay: "Pengolahan organik",
+          status: "normal",
+        },
+        {
+          id: 264,
+          nama: "TPS Tanjung Balai Industri",
+          jenis: "TPS",
+          kec: "Tanjung Balai Timur",
+          alamat: "Jl. Industri",
+          lat: 2.971,
+          lng: 99.807,
+          lay: "Sampah industri",
+          status: "normal",
+        },
+        {
+          id: 265,
+          nama: "Bank Sampah Industri",
+          jenis: "Bank Sampah",
+          kec: "Tanjung Balai Timur",
+          alamat: "Jl. Pabrik",
+          lat: 2.969,
+          lng: 99.805,
+          lay: "Daur ulang industri",
+          status: "normal",
+        },
+        {
+          id: 266,
+          nama: "TPS Tanjung Balai RSUD",
+          jenis: "TPS",
+          kec: "Tanjung Balai Selatan",
+          alamat: "Jl. RSUD",
+          lat: 2.966,
+          lng: 99.798,
+          lay: "Sampah medis",
+          status: "normal",
+        },
+        {
+          id: 267,
+          nama: "Bank Sampah RSUD",
+          jenis: "Bank Sampah",
+          kec: "Tanjung Balai Selatan",
+          alamat: "Jl. Rumah Sakit",
+          lat: 2.964,
+          lng: 99.796,
+          lay: "Pengolahan khusus",
+          status: "full",
+        },
+        {
+          id: 268,
+          nama: "TPS Tanjung Balai Kampus",
+          jenis: "TPS",
+          kec: "Tanjung Balai Barat",
+          alamat: "Jl. Kampus",
+          lat: 2.961,
+          lng: 99.792,
+          lay: "Sampah kampus",
+          status: "normal",
+        },
+        {
+          id: 269,
+          nama: "Bank Sampah Kampus",
+          jenis: "Bank Sampah",
+          kec: "Tanjung Balai Barat",
+          alamat: "Jl. Universitas",
+          lat: 2.959,
+          lng: 99.79,
+          lay: "Daur ulang kertas",
+          status: "normal",
+        },
+        {
+          id: 270,
+          nama: "TPS Tanjung Balai Terminal",
+          jenis: "TPS",
+          kec: "Tanjung Balai Utara",
+          alamat: "Jl. Terminal",
+          lat: 2.976,
+          lng: 99.803,
+          lay: "Sampah transportasi",
+          status: "normal",
+        },
+        {
+          id: 271,
+          nama: "Bank Sampah Terminal",
+          jenis: "Bank Sampah",
+          kec: "Tanjung Balai Utara",
+          alamat: "Jl. Bus",
+          lat: 2.974,
+          lng: 99.801,
+          lay: "Pengolahan terpadu",
+          status: "normal",
+        },
+        {
+          id: 272,
+          nama: "TPS Tanjung Balai Hotel",
+          jenis: "TPS",
+          kec: "Tanjung Balai Timur",
+          alamat: "Jl. Hotel",
+          lat: 2.973,
+          lng: 99.808,
+          lay: "Sampah hospitality",
+          status: "warning",
+        },
+        {
+          id: 273,
+          nama: "Bank Sampah Hotel",
+          jenis: "Bank Sampah",
+          kec: "Tanjung Balai Timur",
+          alamat: "Jl. Pariwisata",
+          lat: 2.971,
+          lng: 99.806,
+          lay: "Daur ulang komprehensif",
+          status: "normal",
+        },
+        {
+          id: 274,
+          nama: "TPS Tanjung Balai Mall",
+          jenis: "TPS",
+          kec: "Tanjung Balai Selatan",
+          alamat: "Jl. Mall",
+          lat: 2.968,
+          lng: 99.799,
+          lay: "Sampah komersial",
+          status: "normal",
+        },
+        {
+          id: 275,
+          nama: "Bank Sampah Mall",
+          jenis: "Bank Sampah",
+          kec: "Tanjung Balai Selatan",
+          alamat: "Jl. Belanja",
+          lat: 2.966,
+          lng: 99.797,
+          lay: "Pengolahan modern",
+          status: "normal",
+        },
+        {
+          id: 276,
+          nama: "TPS Tanjung Balai Sport",
+          jenis: "TPS",
+          kec: "Tanjung Balai Barat",
+          alamat: "Jl. Sport",
+          lat: 2.96,
+          lng: 99.791,
+          lay: "Sampah event",
+          status: "normal",
+        },
+        {
+          id: 277,
+          nama: "Bank Sampah Sport",
+          jenis: "Bank Sampah",
+          kec: "Tanjung Balai Barat",
+          alamat: "Jl. Olahraga",
+          lat: 2.958,
+          lng: 99.789,
+          lay: "Daur ulang",
+          status: "normal",
+        },
+        {
+          id: 278,
+          nama: "TPS Tanjung Balai Culture",
+          jenis: "TPS",
+          kec: "Tanjung Balai Utara",
+          alamat: "Jl. Culture",
+          lat: 2.977,
+          lng: 99.804,
+          lay: "Sampah budaya",
+          status: "full",
+        },
+        {
+          id: 279,
+          nama: "Bank Sampah Culture",
+          jenis: "Bank Sampah",
+          kec: "Tanjung Balai Utara",
+          alamat: "Jl. Seni",
+          lat: 2.975,
+          lng: 99.802,
+          lay: "Pengolahan organik",
+          status: "normal",
+        },
+        {
+          id: 280,
+          nama: "TPS Tanjung Balai Green",
+          jenis: "TPS",
+          kec: "Tanjung Balai Timur",
+          alamat: "Jl. Green",
+          lat: 2.974,
+          lng: 99.809,
+          lay: "Sampah hijau",
+          status: "normal",
+        },
+        {
+          id: 281,
+          nama: "Bank Sampah Green",
+          jenis: "Bank Sampah",
+          kec: "Tanjung Balai Timur",
+          alamat: "Jl. Eco",
+          lat: 2.972,
+          lng: 99.807,
+          lay: "Daur ulang ramah lingkungan",
+          status: "normal",
+        },
+        {
+          id: 282,
+          nama: "TPS Tanjung Balai Smart",
+          jenis: "TPS",
+          kec: "Tanjung Balai Selatan",
+          alamat: "Jl. Smart",
+          lat: 2.969,
+          lng: 99.8,
+          lay: "Sampah digital",
+          status: "warning",
+        },
+        {
+          id: 283,
+          nama: "Bank Sampah Smart",
+          jenis: "Bank Sampah",
+          kec: "Tanjung Balai Selatan",
+          alamat: "Jl. Tech",
+          lat: 2.967,
+          lng: 99.798,
+          lay: "Pengolahan elektronik",
+          status: "normal",
+        },
+        {
+          id: 284,
+          nama: "TPS Tanjung Balai Future",
+          jenis: "TPS",
+          kec: "Tanjung Balai Barat",
+          alamat: "Jl. Future",
+          lat: 2.962,
+          lng: 99.793,
+          lay: "Sampah inovasi",
+          status: "normal",
+        },
+        {
+          id: 285,
+          nama: "Bank Sampah Future",
+          jenis: "Bank Sampah",
+          kec: "Tanjung Balai Barat",
+          alamat: "Jl. Innovation",
+          lat: 2.96,
+          lng: 99.791,
+          lay: "Daur ulang modern",
+          status: "normal",
+        },
+        {
+          id: 286,
+          nama: "TPS Tanjung Balai Marina",
+          jenis: "TPS",
+          kec: "Tanjung Balai Utara",
+          alamat: "Jl. Marina",
+          lat: 2.978,
+          lng: 99.805,
+          lay: "Sampah maritim",
+          status: "normal",
+        },
+        {
+          id: 287,
+          nama: "Bank Sampah Marina",
+          jenis: "Bank Sampah",
+          kec: "Tanjung Balai Utara",
+          alamat: "Jl. Pelabuhan",
+          lat: 2.976,
+          lng: 99.803,
+          lay: "Pengolahan pesisir",
+          status: "full",
+        },
+        {
+          id: 288,
+          nama: "TPS Tanjung Balai Fishing",
+          jenis: "TPS",
+          kec: "Tanjung Balai Timur",
+          alamat: "Jl. Fishing",
+          lat: 2.975,
+          lng: 99.81,
+          lay: "Sampah perikanan",
+          status: "normal",
+        },
+        {
+          id: 289,
+          nama: "Bank Sampah Fishing",
+          jenis: "Bank Sampah",
+          kec: "Tanjung Balai Timur",
+          alamat: "Jl. Nelayan",
+          lat: 2.973,
+          lng: 99.808,
+          lay: "Daur ulang hasil laut",
+          status: "normal",
+        },
+        {
+          id: 290,
+          nama: "TPS Tanjung Balai Trade",
+          jenis: "TPS",
+          kec: "Tanjung Balai Selatan",
+          alamat: "Jl. Trade",
+          lat: 2.97,
+          lng: 99.801,
+          lay: "Sampah perdagangan",
+          status: "normal",
+        },
+        {
+          id: 291,
+          nama: "Bank Sampah Trade",
+          jenis: "Bank Sampah",
+          kec: "Tanjung Balai Selatan",
+          alamat: "Jl. Dagang",
+          lat: 2.968,
+          lng: 99.799,
+          lay: "Pengolahan komersial",
+          status: "normal",
+        },
+        {
+          id: 292,
+          nama: "TPS Tanjung Balai Logistics",
+          jenis: "TPS",
+          kec: "Tanjung Balai Barat",
+          alamat: "Jl. Logistics",
+          lat: 2.963,
+          lng: 99.794,
+          lay: "Sampah logistik",
+          status: "warning",
+        },
+        {
+          id: 293,
+          nama: "Bank Sampah Logistics",
+          jenis: "Bank Sampah",
+          kec: "Tanjung Balai Barat",
+          alamat: "Jl. Gudang",
+          lat: 2.961,
+          lng: 99.792,
+          lay: "Daur ulang kemasan",
+          status: "normal",
+        },
+        {
+          id: 294,
+          nama: "TPS Tanjung Balai Energy",
+          jenis: "TPS",
+          kec: "Tanjung Balai Utara",
+          alamat: "Jl. Energy",
+          lat: 2.979,
+          lng: 99.806,
+          lay: "Sampah energi",
+          status: "normal",
+        },
+        {
+          id: 295,
+          nama: "Bank Sampah Energy",
+          jenis: "Bank Sampah",
+          kec: "Tanjung Balai Utara",
+          alamat: "Jl. Power",
+          lat: 2.977,
+          lng: 99.804,
+          lay: "Pengolahan limbah",
+          status: "normal",
+        },
+        {
+          id: 296,
+          nama: "TPS Tanjung Balai Water",
+          jenis: "TPS",
+          kec: "Tanjung Balai Timur",
+          alamat: "Jl. Water",
+          lat: 2.976,
+          lng: 99.811,
+          lay: "Sampah air",
+          status: "normal",
+        },
+        {
+          id: 297,
+          nama: "Bank Sampah Water",
+          jenis: "Bank Sampah",
+          kec: "Tanjung Balai Timur",
+          alamat: "Jl. Sungai",
+          lat: 2.974,
+          lng: 99.809,
+          lay: "Daur ulang air",
+          status: "full",
+        },
+        {
+          id: 298,
+          nama: "TPS Tanjung Balai Air",
+          jenis: "TPS",
+          kec: "Tanjung Balai Selatan",
+          alamat: "Jl. Air",
+          lat: 2.971,
+          lng: 99.802,
+          lay: "Sampah udara",
+          status: "normal",
+        },
+        {
+          id: 299,
+          nama: "Bank Sampah Air",
+          jenis: "Bank Sampah",
+          kec: "Tanjung Balai Selatan",
+          alamat: "Jl. Langit",
+          lat: 2.969,
+          lng: 99.8,
+          lay: "Pengolahan emisi",
+          status: "normal",
+        },
+        {
+          id: 300,
+          nama: "Depo Tanjung Balai Utara",
+          jenis: "Depo",
+          kec: "Tanjung Balai Utara",
+          alamat: "Jl. TPA Utara",
+          lat: 2.98,
+          lng: 99.807,
+          lay: "Depo sampah regional",
+          status: "normal",
+        },
+
+        // ===== PADANGSIDIMPUAN (50) - Koordinat: 1.3667, 99.2667 =====
+        {
+          id: 301,
+          nama: "TPS Padang Sidimpuan",
+          jenis: "TPS",
+          kec: "Padang Sidimpuan Selatan",
+          alamat: "Jl. Sutomo",
+          lat: 1.373,
+          lng: 99.273,
+          lay: "Sampah perkotaan",
+          status: "normal",
+        },
+        {
+          id: 302,
+          nama: "Bank Sampah Sidimpuan",
+          jenis: "Bank Sampah",
+          kec: "Padang Sidimpuan Utara",
+          alamat: "Jl. Jend. Sudirman",
+          lat: 1.378,
+          lng: 99.27,
+          lay: "Daur ulang terpadu",
+          status: "normal",
+        },
+        {
+          id: 303,
+          nama: "TPS Hutaimbaru",
+          jenis: "TPS",
+          kec: "Hutaimbaru",
+          alamat: "Jl. Lintas Barat",
+          lat: 1.38,
+          lng: 99.28,
+          lay: "Sampah residensial",
+          status: "warning",
+        },
+        {
+          id: 304,
+          nama: "TPS Batunadua",
+          jenis: "TPS",
+          kec: "Batunadua",
+          alamat: "Jl. Raya Batunadua",
+          lat: 1.368,
+          lng: 99.268,
+          lay: "Sampah pertanian",
+          status: "normal",
+        },
+        {
+          id: 305,
+          nama: "Bank Sampah Sidimpuan Hijau",
+          jenis: "Bank Sampah",
+          kec: "Padang Sidimpuan Tenggara",
+          alamat: "Jl. Ahmad Yani",
+          lat: 1.375,
+          lng: 99.278,
+          lay: "Komposting",
+          status: "normal",
+        },
+        {
+          id: 306,
+          nama: "TPS Angkola Julu",
+          jenis: "TPS",
+          kec: "Angkola Julu",
+          alamat: "Jl. Lintas Sumatera",
+          lat: 1.365,
+          lng: 99.265,
+          lay: "Sampah komersial",
+          status: "normal",
+        },
+        {
+          id: 307,
+          nama: "Depo Padang Sidimpuan",
+          jenis: "Depo",
+          kec: "Padang Sidimpuan Selatan",
+          alamat: "Jl. TPA Sidimpuan",
+          lat: 1.37,
+          lng: 99.268,
+          lay: "Depo sampah kota",
+          status: "normal",
+        },
+        {
+          id: 308,
+          nama: "TPS Padang Sidimpuan Timur",
+          jenis: "TPS",
+          kec: "Padang Sidimpuan Timur",
+          alamat: "Jl. Timur",
+          lat: 1.376,
+          lng: 99.275,
+          lay: "Sampah permukiman",
+          status: "normal",
+        },
+        {
+          id: 309,
+          nama: "Bank Sampah Sidimpuan Timur",
+          jenis: "Bank Sampah",
+          kec: "Padang Sidimpuan Timur",
+          alamat: "Jl. Raya Timur",
+          lat: 1.374,
+          lng: 99.273,
+          lay: "Daur ulang",
+          status: "normal",
+        },
+        {
+          id: 310,
+          nama: "TPS Padang Sidimpuan Barat",
+          jenis: "TPS",
+          kec: "Padang Sidimpuan Barat",
+          alamat: "Jl. Barat",
+          lat: 1.364,
+          lng: 99.262,
+          lay: "Sampah komersial",
+          status: "full",
+        },
+        {
+          id: 311,
+          nama: "Bank Sampah Sidimpuan Barat",
+          jenis: "Bank Sampah",
+          kec: "Padang Sidimpuan Barat",
+          alamat: "Jl. Raya Barat",
+          lat: 1.362,
+          lng: 99.26,
+          lay: "Pengolahan terpadu",
+          status: "normal",
+        },
+        {
+          id: 312,
+          nama: "TPS Padang Sidimpuan Pasar",
+          jenis: "TPS",
+          kec: "Padang Sidimpuan Selatan",
+          alamat: "Jl. Pasar",
+          lat: 1.371,
+          lng: 99.271,
+          lay: "Sampah pasar",
+          status: "normal",
+        },
+        {
+          id: 313,
+          nama: "Bank Sampah Pasar Sidimpuan",
+          jenis: "Bank Sampah",
+          kec: "Padang Sidimpuan Selatan",
+          alamat: "Jl. Pasar Raya",
+          lat: 1.369,
+          lng: 99.269,
+          lay: "Daur ulang organik",
+          status: "normal",
+        },
+        {
+          id: 314,
+          nama: "TPS Padang Sidimpuan Industri",
+          jenis: "TPS",
+          kec: "Padang Sidimpuan Utara",
+          alamat: "Jl. Industri",
+          lat: 1.38,
+          lng: 99.272,
+          lay: "Sampah industri",
+          status: "warning",
+        },
+        {
+          id: 315,
+          nama: "Bank Sampah Industri",
+          jenis: "Bank Sampah",
+          kec: "Padang Sidimpuan Utara",
+          alamat: "Jl. Pabrik",
+          lat: 1.378,
+          lng: 99.27,
+          lay: "Daur ulang industri",
+          status: "normal",
+        },
+        {
+          id: 316,
+          nama: "TPS Padang Sidimpuan RSUD",
+          jenis: "TPS",
+          kec: "Padang Sidimpuan Tenggara",
+          alamat: "Jl. RSUD",
+          lat: 1.377,
+          lng: 99.279,
+          lay: "Sampah medis",
+          status: "normal",
+        },
+        {
+          id: 317,
+          nama: "Bank Sampah RSUD",
+          jenis: "Bank Sampah",
+          kec: "Padang Sidimpuan Tenggara",
+          alamat: "Jl. Rumah Sakit",
+          lat: 1.375,
+          lng: 99.277,
+          lay: "Pengolahan khusus",
+          status: "normal",
+        },
+        {
+          id: 318,
+          nama: "TPS Padang Sidimpuan Kampus",
+          jenis: "TPS",
+          kec: "Padang Sidimpuan Timur",
+          alamat: "Jl. Kampus",
+          lat: 1.372,
+          lng: 99.274,
+          lay: "Sampah kampus",
+          status: "full",
+        },
+        {
+          id: 319,
+          nama: "Bank Sampah Kampus",
+          jenis: "Bank Sampah",
+          kec: "Padang Sidimpuan Timur",
+          alamat: "Jl. Universitas",
+          lat: 1.37,
+          lng: 99.272,
+          lay: "Daur ulang kertas",
+          status: "normal",
+        },
+        {
+          id: 320,
+          nama: "TPS Padang Sidimpuan Terminal",
+          jenis: "TPS",
+          kec: "Padang Sidimpuan Barat",
+          alamat: "Jl. Terminal",
+          lat: 1.366,
+          lng: 99.264,
+          lay: "Sampah transportasi",
+          status: "normal",
+        },
+        {
+          id: 321,
+          nama: "Bank Sampah Terminal",
+          jenis: "Bank Sampah",
+          kec: "Padang Sidimpuan Barat",
+          alamat: "Jl. Bus",
+          lat: 1.364,
+          lng: 99.262,
+          lay: "Pengolahan terpadu",
+          status: "normal",
+        },
+        {
+          id: 322,
+          nama: "TPS Padang Sidimpuan Hotel",
+          jenis: "TPS",
+          kec: "Padang Sidimpuan Selatan",
+          alamat: "Jl. Hotel",
+          lat: 1.368,
+          lng: 99.267,
+          lay: "Sampah hospitality",
+          status: "normal",
+        },
+        {
+          id: 323,
+          nama: "Bank Sampah Hotel",
+          jenis: "Bank Sampah",
+          kec: "Padang Sidimpuan Selatan",
+          alamat: "Jl. Pariwisata",
+          lat: 1.366,
+          lng: 99.265,
+          lay: "Daur ulang komprehensif",
+          status: "normal",
+        },
+        {
+          id: 324,
+          nama: "TPS Padang Sidimpuan Mall",
+          jenis: "TPS",
+          kec: "Padang Sidimpuan Utara",
+          alamat: "Jl. Mall",
+          lat: 1.381,
+          lng: 99.273,
+          lay: "Sampah komersial",
+          status: "warning",
+        },
+        {
+          id: 325,
+          nama: "Bank Sampah Mall",
+          jenis: "Bank Sampah",
+          kec: "Padang Sidimpuan Utara",
+          alamat: "Jl. Belanja",
+          lat: 1.379,
+          lng: 99.271,
+          lay: "Pengolahan modern",
+          status: "normal",
+        },
+        {
+          id: 326,
+          nama: "TPS Padang Sidimpuan Sport",
+          jenis: "TPS",
+          kec: "Padang Sidimpuan Tenggara",
+          alamat: "Jl. Sport",
+          lat: 1.376,
+          lng: 99.28,
+          lay: "Sampah event",
+          status: "normal",
+        },
+        {
+          id: 327,
+          nama: "Bank Sampah Sport",
+          jenis: "Bank Sampah",
+          kec: "Padang Sidimpuan Tenggara",
+          alamat: "Jl. Olahraga",
+          lat: 1.374,
+          lng: 99.278,
+          lay: "Daur ulang",
+          status: "normal",
+        },
+        {
+          id: 328,
+          nama: "TPS Padang Sidimpuan Culture",
+          jenis: "TPS",
+          kec: "Padang Sidimpuan Timur",
+          alamat: "Jl. Culture",
+          lat: 1.373,
+          lng: 99.276,
+          lay: "Sampah budaya",
+          status: "normal",
+        },
+        {
+          id: 329,
+          nama: "Bank Sampah Culture",
+          jenis: "Bank Sampah",
+          kec: "Padang Sidimpuan Timur",
+          alamat: "Jl. Seni",
+          lat: 1.371,
+          lng: 99.274,
+          lay: "Pengolahan organik",
+          status: "full",
+        },
+        {
+          id: 330,
+          nama: "TPS Padang Sidimpuan Green",
+          jenis: "TPS",
+          kec: "Padang Sidimpuan Barat",
+          alamat: "Jl. Green",
+          lat: 1.363,
+          lng: 99.261,
+          lay: "Sampah hijau",
+          status: "normal",
+        },
+        {
+          id: 331,
+          nama: "Bank Sampah Green",
+          jenis: "Bank Sampah",
+          kec: "Padang Sidimpuan Barat",
+          alamat: "Jl. Eco",
+          lat: 1.361,
+          lng: 99.259,
+          lay: "Daur ulang ramah lingkungan",
+          status: "normal",
+        },
+        {
+          id: 332,
+          nama: "TPS Padang Sidimpuan Smart",
+          jenis: "TPS",
+          kec: "Padang Sidimpuan Selatan",
+          alamat: "Jl. Smart",
+          lat: 1.367,
+          lng: 99.266,
+          lay: "Sampah digital",
+          status: "normal",
+        },
+        {
+          id: 333,
+          nama: "Bank Sampah Smart",
+          jenis: "Bank Sampah",
+          kec: "Padang Sidimpuan Selatan",
+          alamat: "Jl. Tech",
+          lat: 1.365,
+          lng: 99.264,
+          lay: "Pengolahan elektronik",
+          status: "normal",
+        },
+        {
+          id: 334,
+          nama: "TPS Padang Sidimpuan Future",
+          jenis: "TPS",
+          kec: "Padang Sidimpuan Utara",
+          alamat: "Jl. Future",
+          lat: 1.382,
+          lng: 99.274,
+          lay: "Sampah inovasi",
+          status: "warning",
+        },
+        {
+          id: 335,
+          nama: "Bank Sampah Future",
+          jenis: "Bank Sampah",
+          kec: "Padang Sidimpuan Utara",
+          alamat: "Jl. Innovation",
+          lat: 1.38,
+          lng: 99.272,
+          lay: "Daur ulang modern",
+          status: "normal",
+        },
+        {
+          id: 336,
+          nama: "TPS Padang Sidimpuan Angkola",
+          jenis: "TPS",
+          kec: "Angkola Julu",
+          alamat: "Jl. Angkola",
+          lat: 1.362,
+          lng: 99.263,
+          lay: "Sampah tradisional",
+          status: "normal",
+        },
+        {
+          id: 337,
+          nama: "Bank Sampah Angkola",
+          jenis: "Bank Sampah",
+          kec: "Angkola Julu",
+          alamat: "Jl. Budaya",
+          lat: 1.36,
+          lng: 99.261,
+          lay: "Pengolahan lokal",
+          status: "normal",
+        },
+        {
+          id: 338,
+          nama: "TPS Padang Sidimpuan Hutaimbaru",
+          jenis: "TPS",
+          kec: "Hutaimbaru",
+          alamat: "Jl. Hutaimbaru",
+          lat: 1.382,
+          lng: 99.282,
+          lay: "Sampah perkebunan",
+          status: "normal",
+        },
+        {
+          id: 339,
+          nama: "Bank Sampah Hutaimbaru",
+          jenis: "Bank Sampah",
+          kec: "Hutaimbaru",
+          alamat: "Jl. Kebun",
+          lat: 1.38,
+          lng: 99.28,
+          lay: "Daur ulang organik",
+          status: "full",
+        },
+        {
+          id: 340,
+          nama: "TPS Padang Sidimpuan Batunadua",
+          jenis: "TPS",
+          kec: "Batunadua",
+          alamat: "Jl. Batunadua",
+          lat: 1.366,
+          lng: 99.266,
+          lay: "Sampah pertanian",
+          status: "normal",
+        },
+        {
+          id: 341,
+          nama: "Bank Sampah Batunadua",
+          jenis: "Bank Sampah",
+          kec: "Batunadua",
+          alamat: "Jl. Sawah",
+          lat: 1.364,
+          lng: 99.264,
+          lay: "Pengolahan hasil bumi",
+          status: "normal",
+        },
+        {
+          id: 342,
+          nama: "TPS Padang Sidimpuan Tenggara",
+          jenis: "TPS",
+          kec: "Padang Sidimpuan Tenggara",
+          alamat: "Jl. Tenggara",
+          lat: 1.374,
+          lng: 99.277,
+          lay: "Sampah residensial",
+          status: "normal",
+        },
+        {
+          id: 343,
+          nama: "Bank Sampah Tenggara",
+          jenis: "Bank Sampah",
+          kec: "Padang Sidimpuan Tenggara",
+          alamat: "Jl. Raya Tenggara",
+          lat: 1.372,
+          lng: 99.275,
+          lay: "Daur ulang komprehensif",
+          status: "normal",
+        },
+        {
+          id: 344,
+          nama: "TPS Padang Sidimpuan Lintas",
+          jenis: "TPS",
+          kec: "Padang Sidimpuan Barat",
+          alamat: "Jl. Lintas",
+          lat: 1.361,
+          lng: 99.258,
+          lay: "Sampah transportasi",
+          status: "warning",
+        },
+        {
+          id: 345,
+          nama: "Bank Sampah Lintas",
+          jenis: "Bank Sampah",
+          kec: "Padang Sidimpuan Barat",
+          alamat: "Jl. Jalan Raya",
+          lat: 1.359,
+          lng: 99.256,
+          lay: "Pengolahan limbah",
+          status: "normal",
+        },
+        {
+          id: 346,
+          nama: "TPS Padang Sidimpuan Heritage",
+          jenis: "TPS",
+          kec: "Padang Sidimpuan Selatan",
+          alamat: "Jl. Heritage",
+          lat: 1.369,
+          lng: 99.268,
+          lay: "Sampah budaya",
+          status: "normal",
+        },
+        {
+          id: 347,
+          nama: "Bank Sampah Heritage",
+          jenis: "Bank Sampah",
+          kec: "Padang Sidimpuan Selatan",
+          alamat: "Jl. Sejarah",
+          lat: 1.367,
+          lng: 99.266,
+          lay: "Daur ulang tradisional",
+          status: "normal",
+        },
+        {
+          id: 348,
+          nama: "TPS Padang Sidimpuan Eco",
+          jenis: "TPS",
+          kec: "Padang Sidimpuan Timur",
+          alamat: "Jl. Eco",
+          lat: 1.375,
+          lng: 99.277,
+          lay: "Sampah ramah lingkungan",
+          status: "normal",
+        },
+        {
+          id: 349,
+          nama: "Bank Sampah Eco",
+          jenis: "Bank Sampah",
+          kec: "Padang Sidimpuan Timur",
+          alamat: "Jl. Lingkungan",
+          lat: 1.373,
+          lng: 99.275,
+          lay: "Pengolahan berkelanjutan",
+          status: "normal",
+        },
+        {
+          id: 350,
+          nama: "Depo Padang Sidimpuan Regional",
+          jenis: "Depo",
+          kec: "Padang Sidimpuan Utara",
+          alamat: "Jl. TPA Regional",
+          lat: 1.383,
+          lng: 99.275,
+          lay: "Depo sampah regional",
+          status: "normal",
+        },
+
+        // ===== GUNUNGSITOLI (50) - Koordinat: 1.2870, 97.6140 =====
+        {
+          id: 351,
+          nama: "TPS Gunungsitoli",
+          jenis: "TPS",
+          kec: "Gunungsitoli",
+          alamat: "Jl. Yos Sudarso",
+          lat: 1.287,
+          lng: 97.614,
+          lay: "Sampah kota Nias",
+          status: "normal",
+        },
+        {
+          id: 352,
+          nama: "Bank Sampah Nias",
+          jenis: "Bank Sampah",
+          kec: "Gunungsitoli Barat",
+          alamat: "Jl. Ombolata",
+          lat: 1.29,
+          lng: 97.61,
+          lay: "Daur ulang Nias",
+          status: "normal",
+        },
+        {
+          id: 353,
+          nama: "TPS Gunungsitoli Barat",
+          jenis: "TPS",
+          kec: "Gunungsitoli Barat",
+          alamat: "Jl. Lintas Nias",
+          lat: 1.292,
+          lng: 97.608,
+          lay: "Sampah residensial",
+          status: "normal",
+        },
+        {
+          id: 354,
+          nama: "TPS Gunungsitoli Timur",
+          jenis: "TPS",
+          kec: "Gunungsitoli Timur",
+          alamat: "Jl. Pasar Gunungsitoli",
+          lat: 1.285,
+          lng: 97.62,
+          lay: "Sampah pasar",
+          status: "warning",
+        },
+        {
+          id: 355,
+          nama: "Bank Sampah Nias Hijau",
+          jenis: "Bank Sampah",
+          kec: "Gunungsitoli Alo'oa",
+          alamat: "Jl. Alo'oa",
+          lat: 1.283,
+          lng: 97.612,
+          lay: "Pengolahan sampah",
+          status: "normal",
+        },
+        {
+          id: 356,
+          nama: "Depo Gunungsitoli",
+          jenis: "Depo",
+          kec: "Gunungsitoli",
+          alamat: "Jl. TPA Gunungsitoli",
+          lat: 1.288,
+          lng: 97.618,
+          lay: "Depo sampah Nias",
+          status: "normal",
+        },
+        {
+          id: 357,
+          nama: "TPS Gunungsitoli Selatan",
+          jenis: "TPS",
+          kec: "Gunungsitoli Selatan",
+          alamat: "Jl. Selatan",
+          lat: 1.284,
+          lng: 97.615,
+          lay: "Sampah permukiman",
+          status: "normal",
+        },
+        {
+          id: 358,
+          nama: "Bank Sampah Nias Selatan",
+          jenis: "Bank Sampah",
+          kec: "Gunungsitoli Selatan",
+          alamat: "Jl. Raya Selatan",
+          lat: 1.282,
+          lng: 97.613,
+          lay: "Daur ulang",
+          status: "normal",
+        },
+        {
+          id: 359,
+          nama: "TPS Gunungsitoli Utara",
+          jenis: "TPS",
+          kec: "Gunungsitoli Utara",
+          alamat: "Jl. Utara",
+          lat: 1.294,
+          lng: 97.616,
+          lay: "Sampah komersial",
+          status: "full",
+        },
+        {
+          id: 360,
+          nama: "Bank Sampah Nias Utara",
+          jenis: "Bank Sampah",
+          kec: "Gunungsitoli Utara",
+          alamat: "Jl. Raya Utara",
+          lat: 1.292,
+          lng: 97.614,
+          lay: "Pengolahan terpadu",
+          status: "normal",
+        },
+        {
+          id: 361,
+          nama: "TPS Gunungsitoli Pelabuhan",
+          jenis: "TPS",
+          kec: "Gunungsitoli",
+          alamat: "Jl. Pelabuhan",
+          lat: 1.286,
+          lng: 97.617,
+          lay: "Sampah pelabuhan",
+          status: "normal",
+        },
+        {
+          id: 362,
+          nama: "Bank Sampah Pelabuhan Nias",
+          jenis: "Bank Sampah",
+          kec: "Gunungsitoli",
+          alamat: "Jl. Dermaga",
+          lat: 1.284,
+          lng: 97.615,
+          lay: "Daur ulang pesisir",
+          status: "normal",
+        },
+        {
+          id: 363,
+          nama: "TPS Gunungsitoli Pasar",
+          jenis: "TPS",
+          kec: "Gunungsitoli Timur",
+          alamat: "Jl. Pasar",
+          lat: 1.283,
+          lng: 97.622,
+          lay: "Sampah pasar",
+          status: "warning",
+        },
+        {
+          id: 364,
+          nama: "Bank Sampah Pasar Nias",
+          jenis: "Bank Sampah",
+          kec: "Gunungsitoli Timur",
+          alamat: "Jl. Pasar Raya",
+          lat: 1.281,
+          lng: 97.62,
+          lay: "Daur ulang organik",
+          status: "normal",
+        },
+        {
+          id: 365,
+          nama: "TPS Gunungsitoli Industri",
+          jenis: "TPS",
+          kec: "Gunungsitoli Barat",
+          alamat: "Jl. Industri",
+          lat: 1.291,
+          lng: 97.606,
+          lay: "Sampah industri",
+          status: "normal",
+        },
+        {
+          id: 366,
+          nama: "Bank Sampah Industri Nias",
+          jenis: "Bank Sampah",
+          kec: "Gunungsitoli Barat",
+          alamat: "Jl. Pabrik",
+          lat: 1.289,
+          lng: 97.604,
+          lay: "Daur ulang industri",
+          status: "normal",
+        },
+        {
+          id: 367,
+          nama: "TPS Gunungsitoli RSUD",
+          jenis: "TPS",
+          kec: "Gunungsitoli Selatan",
+          alamat: "Jl. RSUD",
+          lat: 1.281,
+          lng: 97.614,
+          lay: "Sampah medis",
+          status: "normal",
+        },
+        {
+          id: 368,
+          nama: "Bank Sampah RSUD Nias",
+          jenis: "Bank Sampah",
+          kec: "Gunungsitoli Selatan",
+          alamat: "Jl. Rumah Sakit",
+          lat: 1.279,
+          lng: 97.612,
+          lay: "Pengolahan khusus",
+          status: "full",
+        },
+        {
+          id: 369,
+          nama: "TPS Gunungsitoli Kampus",
+          jenis: "TPS",
+          kec: "Gunungsitoli Utara",
+          alamat: "Jl. Kampus",
+          lat: 1.296,
+          lng: 97.618,
+          lay: "Sampah kampus",
+          status: "normal",
+        },
+        {
+          id: 370,
+          nama: "Bank Sampah Kampus Nias",
+          jenis: "Bank Sampah",
+          kec: "Gunungsitoli Utara",
+          alamat: "Jl. Universitas",
+          lat: 1.294,
+          lng: 97.616,
+          lay: "Daur ulang kertas",
+          status: "normal",
+        },
+        {
+          id: 371,
+          nama: "TPS Gunungsitoli Terminal",
+          jenis: "TPS",
+          kec: "Gunungsitoli Timur",
+          alamat: "Jl. Terminal",
+          lat: 1.288,
+          lng: 97.624,
+          lay: "Sampah transportasi",
+          status: "normal",
+        },
+        {
+          id: 372,
+          nama: "Bank Sampah Terminal Nias",
+          jenis: "Bank Sampah",
+          kec: "Gunungsitoli Timur",
+          alamat: "Jl. Bus",
+          lat: 1.286,
+          lng: 97.622,
+          lay: "Pengolahan terpadu",
+          status: "normal",
+        },
+        {
+          id: 373,
+          nama: "TPS Gunungsitoli Hotel",
+          jenis: "TPS",
+          kec: "Gunungsitoli Barat",
+          alamat: "Jl. Hotel",
+          lat: 1.289,
+          lng: 97.607,
+          lay: "Sampah hospitality",
+          status: "warning",
+        },
+        {
+          id: 374,
+          nama: "Bank Sampah Hotel Nias",
+          jenis: "Bank Sampah",
+          kec: "Gunungsitoli Barat",
+          alamat: "Jl. Pariwisata",
+          lat: 1.287,
+          lng: 97.605,
+          lay: "Daur ulang komprehensif",
+          status: "normal",
+        },
+        {
+          id: 375,
+          nama: "TPS Gunungsitoli Mall",
+          jenis: "TPS",
+          kec: "Gunungsitoli",
+          alamat: "Jl. Mall",
+          lat: 1.285,
+          lng: 97.616,
+          lay: "Sampah komersial",
+          status: "normal",
+        },
+        {
+          id: 376,
+          nama: "Bank Sampah Mall Nias",
+          jenis: "Bank Sampah",
+          kec: "Gunungsitoli",
+          alamat: "Jl. Belanja",
+          lat: 1.283,
+          lng: 97.614,
+          lay: "Pengolahan modern",
+          status: "normal",
+        },
+        {
+          id: 377,
+          nama: "TPS Gunungsitoli Sport",
+          jenis: "TPS",
+          kec: "Gunungsitoli Selatan",
+          alamat: "Jl. Sport",
+          lat: 1.28,
+          lng: 97.613,
+          lay: "Sampah event",
+          status: "normal",
+        },
+        {
+          id: 378,
+          nama: "Bank Sampah Sport Nias",
+          jenis: "Bank Sampah",
+          kec: "Gunungsitoli Selatan",
+          alamat: "Jl. Olahraga",
+          lat: 1.278,
+          lng: 97.611,
+          lay: "Daur ulang",
+          status: "normal",
+        },
+        {
+          id: 379,
+          nama: "TPS Gunungsitoli Culture",
+          jenis: "TPS",
+          kec: "Gunungsitoli Utara",
+          alamat: "Jl. Culture",
+          lat: 1.297,
+          lng: 97.619,
+          lay: "Sampah budaya",
+          status: "full",
+        },
+        {
+          id: 380,
+          nama: "Bank Sampah Culture Nias",
+          jenis: "Bank Sampah",
+          kec: "Gunungsitoli Utara",
+          alamat: "Jl. Seni",
+          lat: 1.295,
+          lng: 97.617,
+          lay: "Pengolahan organik",
+          status: "normal",
+        },
+        {
+          id: 381,
+          nama: "TPS Gunungsitoli Green",
+          jenis: "TPS",
+          kec: "Gunungsitoli Timur",
+          alamat: "Jl. Green",
+          lat: 1.287,
+          lng: 97.623,
+          lay: "Sampah hijau",
+          status: "normal",
+        },
+        {
+          id: 382,
+          nama: "Bank Sampah Green Nias",
+          jenis: "Bank Sampah",
+          kec: "Gunungsitoli Timur",
+          alamat: "Jl. Eco",
+          lat: 1.285,
+          lng: 97.621,
+          lay: "Daur ulang ramah lingkungan",
+          status: "normal",
+        },
+        {
+          id: 383,
+          nama: "TPS Gunungsitoli Smart",
+          jenis: "TPS",
+          kec: "Gunungsitoli Barat",
+          alamat: "Jl. Smart",
+          lat: 1.29,
+          lng: 97.609,
+          lay: "Sampah digital",
+          status: "normal",
+        },
+        {
+          id: 384,
+          nama: "Bank Sampah Smart Nias",
+          jenis: "Bank Sampah",
+          kec: "Gunungsitoli Barat",
+          alamat: "Jl. Tech",
+          lat: 1.288,
+          lng: 97.607,
+          lay: "Pengolahan elektronik",
+          status: "normal",
+        },
+        {
+          id: 385,
+          nama: "TPS Gunungsitoli Future",
+          jenis: "TPS",
+          kec: "Gunungsitoli",
+          alamat: "Jl. Future",
+          lat: 1.286,
+          lng: 97.617,
+          lay: "Sampah inovasi",
+          status: "warning",
+        },
+        {
+          id: 386,
+          nama: "Bank Sampah Future Nias",
+          jenis: "Bank Sampah",
+          kec: "Gunungsitoli",
+          alamat: "Jl. Innovation",
+          lat: 1.284,
+          lng: 97.615,
+          lay: "Daur ulang modern",
+          status: "normal",
+        },
+        {
+          id: 387,
+          nama: "TPS Gunungsitoli Marina",
+          jenis: "TPS",
+          kec: "Gunungsitoli Selatan",
+          alamat: "Jl. Marina",
+          lat: 1.277,
+          lng: 97.61,
+          lay: "Sampah maritim",
+          status: "normal",
+        },
+        {
+          id: 388,
+          nama: "Bank Sampah Marina Nias",
+          jenis: "Bank Sampah",
+          kec: "Gunungsitoli Selatan",
+          alamat: "Jl. Pelabuhan",
+          lat: 1.275,
+          lng: 97.608,
+          lay: "Pengolahan pesisir",
+          status: "normal",
+        },
+        {
+          id: 389,
+          nama: "TPS Gunungsitoli Fishing",
+          jenis: "TPS",
+          kec: "Gunungsitoli Utara",
+          alamat: "Jl. Fishing",
+          lat: 1.298,
+          lng: 97.62,
+          lay: "Sampah perikanan",
+          status: "normal",
+        },
+        {
+          id: 390,
+          nama: "Bank Sampah Fishing Nias",
+          jenis: "Bank Sampah",
+          kec: "Gunungsitoli Utara",
+          alamat: "Jl. Nelayan",
+          lat: 1.296,
+          lng: 97.618,
+          lay: "Daur ulang hasil laut",
+          status: "full",
+        },
+        {
+          id: 391,
+          nama: "TPS Gunungsitoli Trade",
+          jenis: "TPS",
+          kec: "Gunungsitoli Timur",
+          alamat: "Jl. Trade",
+          lat: 1.289,
+          lng: 97.625,
+          lay: "Sampah perdagangan",
+          status: "normal",
+        },
+        {
+          id: 392,
+          nama: "Bank Sampah Trade Nias",
+          jenis: "Bank Sampah",
+          kec: "Gunungsitoli Timur",
+          alamat: "Jl. Dagang",
+          lat: 1.287,
+          lng: 97.623,
+          lay: "Pengolahan komersial",
+          status: "normal",
+        },
+        {
+          id: 393,
+          nama: "TPS Gunungsitoli Logistics",
+          jenis: "TPS",
+          kec: "Gunungsitoli Barat",
+          alamat: "Jl. Logistics",
+          lat: 1.291,
+          lng: 97.611,
+          lay: "Sampah logistik",
+          status: "normal",
+        },
+        {
+          id: 394,
+          nama: "Bank Sampah Logistics Nias",
+          jenis: "Bank Sampah",
+          kec: "Gunungsitoli Barat",
+          alamat: "Jl. Gudang",
+          lat: 1.289,
+          lng: 97.609,
+          lay: "Daur ulang kemasan",
+          status: "normal",
+        },
+        {
+          id: 395,
+          nama: "TPS Gunungsitoli Energy",
+          jenis: "TPS",
+          kec: "Gunungsitoli",
+          alamat: "Jl. Energy",
+          lat: 1.287,
+          lng: 97.618,
+          lay: "Sampah energi",
+          status: "warning",
+        },
+        {
+          id: 396,
+          nama: "Bank Sampah Energy Nias",
+          jenis: "Bank Sampah",
+          kec: "Gunungsitoli",
+          alamat: "Jl. Power",
+          lat: 1.285,
+          lng: 97.616,
+          lay: "Pengolahan limbah",
+          status: "normal",
+        },
+        {
+          id: 397,
+          nama: "TPS Gunungsitoli Water",
+          jenis: "TPS",
+          kec: "Gunungsitoli Selatan",
+          alamat: "Jl. Water",
+          lat: 1.276,
+          lng: 97.609,
+          lay: "Sampah air",
+          status: "normal",
+        },
+        {
+          id: 398,
+          nama: "Bank Sampah Water Nias",
+          jenis: "Bank Sampah",
+          kec: "Gunungsitoli Selatan",
+          alamat: "Jl. Sungai",
+          lat: 1.274,
+          lng: 97.607,
+          lay: "Daur ulang air",
+          status: "normal",
+        },
+        {
+          id: 399,
+          nama: "TPS Gunungsitoli Air",
+          jenis: "TPS",
+          kec: "Gunungsitoli Utara",
+          alamat: "Jl. Air",
+          lat: 1.299,
+          lng: 97.621,
+          lay: "Sampah udara",
+          status: "normal",
+        },
+        {
+          id: 400,
+          nama: "Bank Sampah Air Nias",
+          jenis: "Bank Sampah",
+          kec: "Gunungsitoli Utara",
+          alamat: "Jl. Langit",
+          lat: 1.297,
+          lng: 97.619,
+          lay: "Pengolahan emisi",
+          status: "normal",
+        },
+      ];
+
+      // ===== GLOBAL VARIABLES =====
+      let map,
+        depotLoc = {
+          lat: 3.585,
+          lng: 98.68,
+          nama: "Depo Dinas Kebersihan Pusat",
+        },
+        depotMarker,
+        userLoc,
+        userMark;
+      let marks = {},
+        routeLines = { depo: null, user: null },
+        currentMode = "depo",
+        targetId = null,
+        depotMode = false;
+      let filter = "all",
+        search = "",
+        sortByDist = false;
+      const FUEL_RATE = 0.13,
+        FUEL_PRICE = 13500;
+
+      // ===== BASEMAPS - 3 PILIHAN =====
+      const basemaps = {
+        satellite: L.tileLayer(
+          "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+          {
+            attribution: "© Esri World Imagery",
+            maxZoom: 19,
+          },
+        ),
+        dark: L.tileLayer(
+          "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
+          {
+            attribution: "© CartoDB Dark Matter",
+            subdomains: "abcd",
+            maxZoom: 19,
+          },
+        ),
+        streets: L.tileLayer(
+          "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+          {
+            attribution: "© OpenStreetMap",
+            maxZoom: 19,
+          },
+        ),
+      };
+
+      // ===== INIT MAP =====
+      window.onload = function () {
+        initMap();
+        loadDepot();
+        updateCounts();
+        renderMarkers();
+        updateList();
+        populateReport();
+      };
+
+      function initMap() {
+        map = L.map("map", {
+          center: [3.595, 98.672],
+          zoom: 15,
+          zoomControl: false,
+          attributionControl: false,
+        });
+        L.control.zoom({ position: "topright" }).addTo(map);
+        basemaps.satellite.addTo(map);
+
+        map.on("click", (e) => {
+          if (depotMode) {
+            depotLoc.lat = e.latlng.lat;
+            depotLoc.lng = e.latlng.lng;
+            document.getElementById("depotLat").value = e.latlng.lat.toFixed(6);
+            document.getElementById("depotLng").value = e.latlng.lng.toFixed(6);
+            document.getElementById("depotCoords").textContent =
+              `Lat: ${e.latlng.lat.toFixed(6)} | Lng: ${e.latlng.lng.toFixed(6)}`;
+            updateDepotMarker();
+          }
+        });
+      }
+
+      // ===== SWITCH MAP BASEMAP =====
+      function switchMap(style, btn) {
+        Object.values(basemaps).forEach((layer) => {
+          if (map.hasLayer(layer)) map.removeLayer(layer);
+        });
+        basemaps[style].addTo(map);
+        document
+          .querySelectorAll(".map-style-btn")
+          .forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+      }
+
+      // ===== MARKER ICONS =====
+      function mkIcon(color, label) {
+        return L.divIcon({
+          html: `<div style="width:36px;height:36px;background:${color};border-radius:50%;border:3px solid white;box-shadow:0 4px 12px rgba(0,0,0,0.3);display:grid;place-items:center;color:white;font-weight:700;font-size:14px">${label}</div>`,
+          className: "",
+          iconSize: [36, 36],
+          iconAnchor: [18, 18],
+          popupAnchor: [0, -18],
+        });
+      }
+      const IC = {
+        TPS: mkIcon("#3b82f6", "T"),
+        "Bank Sampah": mkIcon("#589632", "B"),
+        Depo: mkIcon("#f59e0b", "D"),
+      };
+
+      // ===== RENDER MARKERS =====
+      function renderMarkers() {
+        DATA.forEach((f) => {
+          if (marks[f.id]) map.removeLayer(marks[f.id]);
+          const m = L.marker([f.lat, f.lng], { icon: IC[f.jenis] }).bindPopup(
+            popupHTML(f),
+            { maxWidth: 320 },
+          );
+          m.addTo(map);
+          m.on("click", () => selectItem(f.id));
+          marks[f.id] = m;
+        });
+      }
+
+      function popupHTML(f) {
+        const st =
+          f.status === "full"
+            ? "🔴 Penuh"
+            : f.status === "warning"
+              ? "🟡 Hampir Penuh"
+              : "🟢 Normal";
+        const d =
+          userLoc && f.dist
+            ? `<div style="color:var(--info);font-size:0.9rem;margin:10px 0;font-weight:600">📍 ${fmtDist(f.dist)} dari Anda</div>`
+            : "";
+        return `
+        <div style="margin-bottom:12px">
+          <div style="font-weight:700;font-size:1.1rem;margin-bottom:6px;color:var(--primary)">${f.nama}</div>
+          <div style="font-size:0.85rem;color:var(--text-dim);margin-bottom:8px"><b>${f.jenis}</b> — ${f.kec}</div>
+          <div style="font-size:0.9rem;margin-bottom:8px">📍 ${f.alamat}</div>
+          <div style="font-size:0.9rem;margin-bottom:10px">ℹ️ ${f.lay}</div>
+          <span class="item-status ${f.status}" style="display:inline-block;margin-bottom:10px">${st}</span>
+          ${d}
+          <div style="display:flex;gap:10px;margin-top:14px">
+            <button onclick="calcRoute(${f.id},'depo')" style="flex:1;padding:10px;border-radius:8px;background:#dbeafe;color:#2563eb;border:1px solid #3b82f6;cursor:pointer;font-weight:600">Dari Depo</button>
+            <button onclick="calcRoute(${f.id},'user')" style="flex:1;padding:10px;border-radius:8px;background:#dcfce7;color:#16a34a;border:1px solid #22c55e;cursor:pointer;font-weight:600">Dari Saya</button>
+          </div>
+        </div>
+      `;
+      }
+
+      // ===== ROUTING =====
+      async function calcRoute(id, mode) {
+        const f = DATA.find((x) => x.id === id);
+        if (!f) return;
+        clearRoutes();
+        if (mode === "user" && !userLoc) {
+          await getUserLocation();
+          if (!userLoc) {
+            alert("Mohon aktifkan GPS untuk menggunakan fitur ini");
+            return;
+          }
+        }
+        map.closePopup();
+        targetId = id;
+        currentMode = mode;
+        document
+          .querySelectorAll(".route-mode-btn")
+          .forEach((b) => b.classList.remove("active"));
+        document.querySelector(`[data-mode="${mode}"]`).classList.add("active");
+        document.getElementById("routePanel").classList.add("visible");
+        mode === "both" ? await calcBoth(f) : await calcSingle(f, mode);
+      }
+
+      async function calcSingle(f, type) {
+        const el = document.getElementById("routeContent");
+        el.innerHTML =
+          '<div class="route-loading"><div class="spinner"></div>Menghitung rute optimal...</div>';
+        const origin = type === "depo" ? depotLoc : userLoc;
+        const dest = { lat: f.lat, lng: f.lng };
+
+        try {
+          const res = await fetch(
+            `https://router.project-osrm.org/route/v1/driving/${origin.lng},${origin.lat};${dest.lng},${dest.lat}?overview=full&geometries=geojson`,
+          );
+          const data = await res.json();
+          if (data.code !== "Ok") throw new Error();
+
+          const r = data.routes[0];
+          const coords = r.geometry.coordinates.map((c) => [c[1], c[0]]);
+          const km = r.distance / 1000;
+          const fuel = (km * FUEL_RATE).toFixed(1);
+          const cost = Math.round(km * FUEL_RATE * FUEL_PRICE);
+
+          if (routeLines[type]) map.removeLayer(routeLines[type]);
+          routeLines[type] = L.polyline(coords, {
+            color: type === "depo" ? "#3b82f6" : "#22c55e",
+            weight: 6,
+            opacity: 0.85,
+            dashArray: "12, 8",
+          }).addTo(map);
+
+          el.innerHTML = `
+          <div class="route-card ${type}">
+            <div class="route-card-header ${type}">
+              <div class="route-icon ${type}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">${type === "depo" ? '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>' : '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>'}</svg>
+              </div>
+              ${type === "depo" ? "🏭 Dari Depo Dinas Kebersihan" : "📍 Dari Lokasi Anda"}
+            </div>
+            <div class="route-stats">
+              <div class="route-stat"><div class="val">${fmtDist(km)}</div><div class="lbl">Jarak</div></div>
+              <div class="route-stat"><div class="val">${fmtTime(r.duration)}</div><div class="lbl">Waktu</div></div>
+              <div class="route-stat"><div class="val">⛽ ${fuel}L</div><div class="lbl">BBM</div></div>
+            </div>
+            <div class="route-path-info">
+              🎯 Tujuan: <b>${f.nama}</b> (${f.kec})<br>
+              💰 Estimasi biaya BBM: <b>Rp ${cost.toLocaleString("id-ID")}</b><br>
+              <small>Harga Pertamax: Rp ${FUEL_PRICE.toLocaleString("id-ID")}/liter</small>
+            </div>
+          </div>
+        `;
+          map.fitBounds(routeLines[type].getBounds(), {
+            padding: [100, 100],
+            duration: 1,
+          });
+        } catch (e) {
+          const d = haversine(origin.lat, origin.lng, dest.lat, dest.lng);
+          if (routeLines[type]) map.removeLayer(routeLines[type]);
+          routeLines[type] = L.polyline(
+            [
+              [origin.lat, origin.lng],
+              [dest.lat, dest.lng],
+            ],
+            {
+              color: type === "depo" ? "#3b82f6" : "#22c55e",
+              weight: 4,
+              opacity: 0.7,
+              dashArray: "10, 8",
+            },
+          ).addTo(map);
+          const fuel = (d * FUEL_RATE).toFixed(1);
+          const cost = Math.round(d * FUEL_RATE * FUEL_PRICE);
+          el.innerHTML = `
+          <div class="route-card ${type}">
+            <div class="route-card-header ${type}">
+              <div class="route-icon ${type}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">${type === "depo" ? '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>' : '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>'}</svg>
+              </div>
+              ${type === "depo" ? "🏭 Dari Depo" : "📍 Dari Saya"}
+            </div>
+            <div class="route-stats">
+              <div class="route-stat"><div class="val">${fmtDist(d)}</div><div class="lbl">Jarak (garis lurus)</div></div>
+              <div class="route-stat"><div class="val">⛽ ${fuel}L</div><div class="lbl">Est. BBM</div></div>
+              <div class="route-stat"><div class="val">Rp ${cost.toLocaleString("id-ID")}</div><div class="lbl">Biaya</div></div>
+            </div>
+            <div class="route-error">⚠️ Rute jalan tidak tersedia. Ditampilkan estimasi garis lurus.</div>
+          </div>
+        `;
+        }
+      }
+
+      async function calcBoth(f) {
+        const el = document.getElementById("routeContent");
+        el.innerHTML =
+          '<div class="route-loading"><div class="spinner"></div>Menghitung 2 rute...</div>';
+        await calcSingle(f, "depo");
+        if (userLoc) {
+          await calcSingle(f, "user");
+        } else {
+          el.innerHTML +=
+            '<div style="text-align:center;padding:16px;color:var(--text-dim);background:var(--bg-elev-2);border-radius:8px;margin-top:12px">📍 Aktifkan "Lokasi Saya" untuk melihat perbandingan rute</div>';
+        }
+      }
+
+      function setMode(m) {
+        currentMode = m;
+        document
+          .querySelectorAll(".route-mode-btn")
+          .forEach((b) => b.classList.remove("active"));
+        document.querySelector(`[data-mode="${m}"]`).classList.add("active");
+        if (targetId) calcRoute(targetId, m);
+      }
+      // Modifikasi fungsi closeRoute agar tidak bentrok dengan klik header
+    function closeRoute(e) {
+    if (e) e.stopPropagation(); // Mencegah event bubbling ke header (agar tidak trigger minimize saat klik X)
+    const panel = document.getElementById("routePanel");
+    panel.classList.remove("visible"); // Hilangkan panel total
+    panel.classList.remove("minimized"); // Reset state minimize
+    clearRoutes();
+      }
+      function clearRoutes() {
+        if (routeLines.depo) {
+          map.removeLayer(routeLines.depo);
+          routeLines.depo = null;
+        }
+        if (routeLines.user) {
+          map.removeLayer(routeLines.user);
+          routeLines.user = null;
+        }
+        targetId = null;
+      }
+
+      // ===== UTILS =====
+      function haversine(a, b, c, d) {
+        const R = 6371;
+        const dL = ((c - a) * Math.PI) / 180;
+        const dN = ((d - b) * Math.PI) / 180;
+        const x =
+          Math.sin(dL / 2) ** 2 +
+          Math.cos((a * Math.PI) / 180) *
+            Math.cos((c * Math.PI) / 180) *
+            Math.sin(dN / 2) ** 2;
+        return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+      }
+      function fmtDist(k) {
+        return k < 1 ? Math.round(k * 1000) + " m" : k.toFixed(1) + " km";
+      }
+      function fmtTime(s) {
+        const m = Math.round(s / 60);
+        return m < 60
+          ? m + " menit"
+          : Math.floor(m / 60) + "j " + (m % 60) + "m";
+      }
+
+      // ===== DEPOT =====
+      function updateDepotMarker() {
+        if (depotMarker) map.removeLayer(depotMarker);
+        depotMarker = L.marker([depotLoc.lat, depotLoc.lng], {
+          icon: mkIcon("#ef4444", "🏭"),
+        })
+          .bindPopup(
+            `
+        <div style="padding:8px">
+          <div style="font-weight:700;margin-bottom:6px">🏭 ${depotLoc.nama}</div>
+          <div style="font-size:0.85rem;color:var(--text-dim)">Lat: ${depotLoc.lat.toFixed(4)}, Lng: ${depotLoc.lng.toFixed(4)}</div>
+        </div>
+      `,
+          )
+          .addTo(map);
+      }
+      function toggleDepot() {
+        const p = document.getElementById("depotSettings");
+        depotMode = !p.classList.contains("visible");
+        p.classList.toggle("visible", depotMode);
+        if (depotMode) {
+          document.getElementById("depotLat").value = depotLoc.lat.toFixed(6);
+          document.getElementById("depotLng").value = depotLoc.lng.toFixed(6);
+          document.getElementById("locStatus").textContent =
+            "📍 Klik pada peta untuk menentukan titik depo";
+          document.getElementById("locStatus").className = "loc-status";
+        } else {
+          document.getElementById("locStatus").textContent =
+            '💡 Klik "Titik Depo" untuk mengatur lokasi depot';
+          document.getElementById("locStatus").className = "loc-status";
+        }
+      }
+      function saveDepot() {
+        const lat = parseFloat(document.getElementById("depotLat").value);
+        const lng = parseFloat(document.getElementById("depotLng").value);
+        if (isNaN(lat) || isNaN(lng)) {
+          alert("Koordinat tidak valid! Masukkan angka desimal yang benar.");
+          return;
+        }
+        depotLoc = { lat, lng, nama: "Depo Dinas Kebersihan" };
+        localStorage.setItem("depotLocation", JSON.stringify(depotLoc));
+        updateDepotMarker();
+        cancelDepot();
+        document.getElementById("locStatus").textContent =
+          "✅ Titik depo berhasil diperbarui";
+        document.getElementById("locStatus").className = "loc-status success";
+        setTimeout(() => {
+          document.getElementById("locStatus").textContent =
+            '💡 Klik "Titik Depo" untuk mengatur lokasi depot';
+          document.getElementById("locStatus").className = "loc-status";
+        }, 3000);
+      }
+      function cancelDepot() {
+        depotMode = false;
+        document.getElementById("depotSettings").classList.remove("visible");
+      }
+      function loadDepot() {
+        const s = localStorage.getItem("depotLocation");
+        if (s) {
+          try {
+            depotLoc = JSON.parse(s);
+          } catch (e) {}
+        }
+        updateDepotMarker();
+      }
+
+      // ===== FILTER & LIST =====
+      function getFiltered() {
+        let items = DATA.filter(
+          (f) =>
+            (filter === "all" || f.jenis === filter) &&
+            (!search ||
+              f.nama.toLowerCase().includes(search) ||
+              f.kec.toLowerCase().includes(search) ||
+              f.alamat.toLowerCase().includes(search)),
+        );
+        if (sortByDist && userLoc)
+          items.sort((a, b) => (a.dist || 999) - (b.dist || 999));
+        return items;
+      }
+      function updateList() {
+        const items = getFiltered();
+        const ids = new Set(items.map((f) => f.id));
+        DATA.forEach((f) => {
+          if (!marks[f.id]) return;
+          if (ids.has(f.id)) map.addLayer(marks[f.id]);
+          else map.removeLayer(marks[f.id]);
+        });
+        renderList(items);
+        document.getElementById("listHeader").textContent =
+          `${items.length} fasilitas ditemukan`;
+      }
+      function renderList(items) {
+        const el = document.getElementById("sidebarList");
+        if (!items.length) {
+          el.innerHTML =
+            '<div class="no-result">🔍 Tidak ada hasil pencarian</div>';
+          return;
+        }
+        el.innerHTML = items
+          .map((f) => {
+            const st =
+              f.status === "full"
+                ? "Penuh"
+                : f.status === "warning"
+                  ? "Hampir Penuh"
+                  : "Normal";
+            const dd =
+              userLoc && f.dist
+                ? `<div class="item-dist">📍 ${fmtDist(f.dist)} dari Anda</div>`
+                : "";
+            return `
+          <div class="item-card" onclick="selectItem(${f.id})">
+            <div class="item-top">
+              <span class="item-name">${f.nama}</span>
+              <span class="item-type ${f.jenis === "TPS" ? "tps" : f.jenis === "Bank Sampah" ? "bank" : "depo"}">${f.jenis}</span>
+            </div>
+            <div class="item-addr">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
+              ${f.alamat}, ${f.kec}
+            </div>
+            <div class="item-kec">${f.lay}</div>
+            <div class="item-status ${f.status}">
+              <div class="status-dot ${f.status}"></div>${st}
+            </div>
+            ${dd}
+          </div>
+        `;
+          })
+          .join("");
+      }
+      function selectItem(id) {
+        const f = DATA.find((x) => x.id === id);
+        if (!f) return;
+        map.flyTo([f.lat, f.lng], 16, { duration: 0.8 });
+        setTimeout(() => marks[id]?.openPopup(), 600);
+        updateList();
+      }
+      document.querySelectorAll(".filter-chip").forEach((btn) => {
+        btn.onclick = function () {
+          document
+            .querySelectorAll(".filter-chip")
+            .forEach((b) => b.classList.remove("active"));
+          this.classList.add("active");
+          filter = this.dataset.type;
+          updateList();
+        };
+      });
+      document.getElementById("searchInput").oninput = (e) => {
+        search = e.target.value;
+        updateList();
+      };
+      // ===== PERBAIKAN FITUR URUTKAN TERDEKAT =====
+    function toggleSort() {
+    sortByDist = !sortByDist;
+    const btn = document.getElementById("sortBtn");
+
+    if (sortByDist) {
+        btn.classList.add("active");
+        // Jika lokasi belum didapat, minta izin GPS dulu
+        if (!userLoc) {
+            getUserLocation().then(() => {
+                if (userLoc) updateList();
+            });
+        } else {
+            updateList();
+        }
+        document.getElementById("listHeader").textContent = "📏 Terurut: Terdekat dari Anda";
+    } else {
+        btn.classList.remove("active");
+        updateList();
+        document.getElementById("listHeader").textContent = "Semua Fasilitas";
+    }
+}
+
+      // ===== LOCATION =====
+      async function getUserLocation() {
+        const btn = document.getElementById("locBtn");
+        const st = document.getElementById("locStatus");
+        if (!navigator.geolocation) {
+          st.textContent = "❌ Geolocation tidak didukung browser ini";
+          st.className = "loc-status error";
+          return;
+        }
+        btn.classList.add("loading");
+        st.textContent = "📡 Mencari lokasi Anda...";
+        return new Promise((resolve) => {
+          navigator.geolocation.getCurrentPosition(
+            (p) => {
+              userLoc = { lat: p.coords.latitude, lng: p.coords.longitude };
+              if (userMark) map.removeLayer(userMark);
+              userMark = L.marker([userLoc.lat, userLoc.lng], {
+                icon: mkIcon("#ef4444", "📍"),
+              }).addTo(map);
+              map.flyTo([userLoc.lat, userLoc.lng], 16, { duration: 1 });
+              btn.classList.remove("loading");
+              st.textContent = `✅ Lokasi ditemukan (akurasi ±${Math.round(p.coords.accuracy)}m)`;
+              st.className = "loc-status success";
+              DATA.forEach(
+                (f) =>
+                  (f.dist = haversine(userLoc.lat, userLoc.lng, f.lat, f.lng)),
+              );
+              if (sortByDist) updateList();
+              resolve(true);
+            },
+            (e) => {
+              btn.classList.remove("loading");
+              st.textContent = "❌ Gagal mendapatkan lokasi";
+              st.className = "loc-status error";
+              resolve(false);
+            },
+            { enableHighAccuracy: true, timeout: 10000 },
+          );
+        });
+      }
+
+      // ===== COUNTS =====
+      function updateCounts() {
+        document.getElementById("cnt-all").textContent = DATA.length;
+        document.getElementById("cnt-tps").textContent = DATA.filter(
+          (f) => f.jenis === "TPS",
+        ).length;
+        document.getElementById("cnt-bank").textContent = DATA.filter(
+          (f) => f.jenis === "Bank Sampah",
+        ).length;
+        document.getElementById("cnt-depo").textContent = DATA.filter(
+          (f) => f.jenis === "Depo",
+        ).length;
+      }
+
+      // ===== REPORT =====
+      function populateReport() {
+        const s = document.getElementById("reportSelect");
+        s.innerHTML = DATA.filter((f) => f.jenis === "TPS")
+          .map((f) => `<option value="${f.id}">${f.nama} — ${f.kec}</option>`)
+          .join("");
+      }
+      function openReport() {
+        document.getElementById("reportModal").classList.add("visible");
+        document.getElementById("reportForm").style.display = "block";
+        document.getElementById("reportSuccess").classList.remove("visible");
+      }
+      function closeReport() {
+        document.getElementById("reportModal").classList.remove("visible");
+      }
+      function sendReport() {
+        const id = document.getElementById("reportSelect").value;
+        const lv = parseInt(document.getElementById("reportLevel").value);
+        const tps = DATA.find((f) => f.id == id);
+        if (!tps) return;
+        tps.status = lv >= 100 ? "full" : lv >= 75 ? "warning" : "normal";
+        if (tps.status === "full")
+          marks[tps.id].setIcon(mkIcon("#ef4444", "T"));
+        else if (tps.status === "warning")
+          marks[tps.id].setIcon(mkIcon("#f59e0b", "T"));
+        document.getElementById("reportForm").style.display = "none";
+        document.getElementById("reportSuccess").classList.add("visible");
+        updateList();
+        document.getElementById("reportNote").value = "";
+      }
+      document.getElementById("reportModal").onclick = (e) => {
+        if (e.target.id === "reportModal") closeReport();
+      };
+
+      // ===== NAV BACK =====
+      function goBack() {
+        window.location.href = "index.html";
+      }
+      function toggleLegend() {
+    document.getElementById("mapLegend").classList.toggle("collapsed");
+}
+// Fungsi untuk Minimize/Maximize Panel Rute
+function toggleRouteMinimize() {
+    const panel = document.getElementById("routePanel");
+    // Tambah/hapus class 'minimized'
+    panel.classList.toggle("minimized");
+}
+    </script>
+  </body>
+</html>

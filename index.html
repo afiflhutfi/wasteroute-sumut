@@ -1,0 +1,1660 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>WasteRoute Medan — Solusi Cerdas Pengangkutan Sampah</title>
+    <meta
+      name="description"
+      content="Platform SIG inovatif untuk optimasi rute pengangkutan sampah di Medan. Hemat waktu, kurangi biaya BBM, dan tingkatkan efisiensi dengan teknologi pemetaan real-time."
+    />
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      :root {
+        --qgis-green: #589632;
+        --qgis-green-light: #93b023;
+        --qgis-green-50: #f1f8e9;
+        --qgis-green-100: #dcedc8;
+        --qgis-green-200: #c5e1a5;
+        --qgis-green-600: #4a7c2a;
+        --qgis-green-700: #3d6622;
+        --route-depo: #2563eb;
+        --route-depo-light: #3b82f6;
+        --route-user: #059669;
+        --route-user-light: #10b981;
+        --gray-50: #fafafa;
+        --gray-100: #f5f5f5;
+        --gray-200: #e5e5e5;
+        --gray-300: #d4d4d4;
+        --gray-400: #a3a3a3;
+        --gray-500: #737373;
+        --gray-600: #525252;
+        --gray-700: #404040;
+        --gray-800: #262626;
+        --gray-900: #171717;
+        --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
+        --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.08);
+        --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.12);
+        --transition-base: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+      body {
+        font-family:
+          "Inter",
+          -apple-system,
+          BlinkMacSystemFont,
+          sans-serif;
+        background: var(--gray-50);
+        color: var(--gray-800);
+        line-height: 1.6;
+        overflow-x: hidden;
+      }
+      .page {
+        display: none;
+      }
+      .page.active {
+        display: block;
+      }
+
+      /* ===== SCROLL ANIMATION UTILITIES ===== */
+      .reveal {
+        opacity: 0;
+        transform: translateY(30px);
+        transition: all 0.8s cubic-bezier(0.5, 0, 0, 1);
+      }
+      .reveal.active {
+        opacity: 1;
+        transform: translateY(0);
+      }
+
+      .reveal-left {
+        opacity: 0;
+        transform: translateX(-50px);
+        transition: all 0.8s cubic-bezier(0.5, 0, 0, 1);
+      }
+      .reveal-left.active {
+        opacity: 1;
+        transform: translateX(0);
+      }
+
+      .reveal-right {
+        opacity: 0;
+        transform: translateX(50px);
+        transition: all 0.8s cubic-bezier(0.5, 0, 0, 1);
+      }
+      .reveal-right.active {
+        opacity: 1;
+        transform: translateX(0);
+      }
+
+      .reveal-scale {
+        opacity: 0;
+        transform: scale(0.9);
+        transition: all 0.8s cubic-bezier(0.5, 0, 0, 1);
+      }
+      .reveal-scale.active {
+        opacity: 1;
+        transform: scale(1);
+      }
+
+      .reveal-delay-1 {
+        transition-delay: 0.1s;
+      }
+      .reveal-delay-2 {
+        transition-delay: 0.2s;
+      }
+      .reveal-delay-3 {
+        transition-delay: 0.3s;
+      }
+      .reveal-delay-4 {
+        transition-delay: 0.4s;
+      }
+
+      /* ===== PARALLAX EFFECTS ===== */
+      .parallax-bg {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        overflow: hidden;
+        pointer-events: none;
+        z-index: 0;
+      }
+
+      .parallax-element {
+        position: absolute;
+        opacity: 0.1;
+        transition: transform 0.1s linear;
+      }
+
+      .map-grid {
+        position: absolute;
+        width: 200%;
+        height: 200%;
+        top: -50%;
+        left: -50%;
+        background-image:
+          linear-gradient(rgba(88, 150, 50, 0.1) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(88, 150, 50, 0.1) 1px, transparent 1px);
+        background-size: 50px 50px;
+        animation: gridMove 20s linear infinite;
+      }
+
+      @keyframes gridMove {
+        0% {
+          transform: translate(0, 0);
+        }
+        100% {
+          transform: translate(50px, 50px);
+        }
+      }
+
+      .floating-marker {
+        position: absolute;
+        width: 40px;
+        height: 40px;
+        background: var(--qgis-green);
+        border-radius: 50%;
+        opacity: 0.15;
+        animation: float 6s ease-in-out infinite;
+      }
+
+      @keyframes float {
+        0%,
+        100% {
+          transform: translateY(0) rotate(0deg);
+        }
+        50% {
+          transform: translateY(-20px) rotate(5deg);
+        }
+      }
+
+      /* ===== NAVBAR ===== */
+      .navbar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 1000;
+        background: rgba(255, 255, 255, 0.95);
+        backdrop-filter: blur(12px);
+        border-bottom: 1px solid rgba(88, 150, 50, 0.1);
+        padding: 0 24px;
+        height: 64px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+      }
+      .navbar.scrolled {
+        box-shadow: var(--shadow-md);
+        background: rgba(255, 255, 255, 0.98);
+        height: 56px;
+      }
+      .nav-brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-size: 18px;
+        font-weight: 600;
+        color: var(--qgis-green);
+        text-decoration: none;
+        transition: transform 0.3s ease;
+      }
+      .nav-brand:hover {
+        transform: scale(1.05);
+      }
+      .nav-brand-icon {
+        width: 32px;
+        height: 32px;
+        background: linear-gradient(
+          135deg,
+          var(--qgis-green),
+          var(--qgis-green-600)
+        );
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        box-shadow: 0 2px 8px rgba(88, 150, 50, 0.25);
+        transition: all 0.3s ease;
+      }
+      .nav-brand:hover .nav-brand-icon {
+        transform: rotate(15deg) scale(1.1);
+        box-shadow: 0 4px 16px rgba(88, 150, 50, 0.4);
+      }
+      .nav-brand-icon svg {
+        width: 18px;
+        height: 18px;
+      }
+      .nav-links {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .nav-link {
+        padding: 8px 14px;
+        border-radius: 6px;
+        font-size: 14px;
+        font-weight: 500;
+        color: var(--gray-600);
+        cursor: pointer;
+        border: none;
+        background: none;
+        font-family: inherit;
+        transition: var(--transition-base);
+        text-decoration: none;
+        position: relative;
+        overflow: hidden;
+      }
+      .nav-link::before {
+        content: "";
+        position: absolute;
+        bottom: 0;
+        left: 50%;
+        width: 0;
+        height: 2px;
+        background: var(--qgis-green);
+        transition: all 0.3s ease;
+        transform: translateX(-50%);
+      }
+      .nav-link:hover::before,
+      .nav-link.active::before {
+        width: 80%;
+      }
+      .nav-link:hover {
+        color: var(--qgis-green);
+        background: var(--qgis-green-50);
+      }
+      .nav-link.active {
+        color: var(--qgis-green);
+        background: var(--qgis-green-50);
+        font-weight: 600;
+      }
+      .nav-cta {
+        padding: 9px 18px;
+        border-radius: 6px;
+        font-size: 14px;
+        font-weight: 600;
+        color: white;
+        background: linear-gradient(
+          135deg,
+          var(--qgis-green),
+          var(--qgis-green-600)
+        );
+        border: none;
+        cursor: pointer;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        text-decoration: none;
+        box-shadow: 0 2px 8px rgba(88, 150, 50, 0.2);
+        font-family: inherit;
+        position: relative;
+        overflow: hidden;
+      }
+      .nav-cta::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: -100%;
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(
+          90deg,
+          transparent,
+          rgba(255, 255, 255, 0.3),
+          transparent
+        );
+        transition: left 0.5s ease;
+      }
+      .nav-cta:hover::before {
+        left: 100%;
+      }
+      .nav-cta:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 16px rgba(88, 150, 50, 0.3);
+      }
+
+      /* ===== HERO SECTION ===== */
+      .hero {
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 120px 24px 80px;
+        position: relative;
+        overflow: hidden;
+        background:
+          radial-gradient(
+            ellipse at 20% 0%,
+            rgba(147, 176, 35, 0.08) 0%,
+            transparent 50%
+          ),
+          radial-gradient(
+            ellipse at 80% 100%,
+            rgba(88, 150, 50, 0.06) 0%,
+            transparent 50%
+          );
+      }
+      .hero-content {
+        position: relative;
+        z-index: 1;
+        max-width: 900px;
+        text-align: center;
+      }
+      @keyframes fadeInUp {
+        from {
+          opacity: 0;
+          transform: translateY(16px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+      .hero-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 16px 8px 20px;
+        background: white;
+        border: 1px solid var(--qgis-green-100);
+        border-radius: 100px;
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--qgis-green);
+        margin-bottom: 32px;
+        box-shadow: var(--shadow-md);
+        animation: fadeInUp 0.5s ease both;
+        transition: all 0.3s ease;
+      }
+      .hero-badge:hover {
+        transform: translateY(-2px);
+        box-shadow: var(--shadow-lg);
+      }
+      .hero-badge-dot {
+        width: 24px;
+        height: 24px;
+        background: var(--qgis-green-50);
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        animation: pulse 2s infinite;
+      }
+      @keyframes pulse {
+        0%,
+        100% {
+          transform: scale(1);
+          opacity: 1;
+        }
+        50% {
+          transform: scale(1.1);
+          opacity: 0.8;
+        }
+      }
+      .hero-badge-dot svg {
+        width: 12px;
+        height: 12px;
+        color: var(--qgis-green);
+      }
+      .hero-title {
+        font-size: clamp(36px, 6vw, 64px);
+        font-weight: 800;
+        line-height: 1.1;
+        color: var(--gray-900);
+        margin-bottom: 24px;
+        letter-spacing: -0.02em;
+        animation: fadeInUp 0.5s ease 0.1s both;
+      }
+      .hero-title .hl-green {
+        background: linear-gradient(
+          135deg,
+          var(--qgis-green),
+          var(--qgis-green-light)
+        );
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+        display: inline-block;
+        position: relative;
+      }
+      .hero-title .hl-green::after {
+        content: "";
+        position: absolute;
+        bottom: -8px;
+        left: 0;
+        width: 100%;
+        height: 12px;
+        background: rgba(88, 150, 50, 0.2);
+        z-index: -1;
+        border-radius: 4px;
+      }
+      .hero-subtitle {
+        font-size: clamp(18px, 2.2vw, 22px);
+        line-height: 1.6;
+        color: var(--gray-600);
+        max-width: 700px;
+        margin: 0 auto 40px;
+        animation: fadeInUp 0.5s ease 0.2s both;
+        font-weight: 400;
+      }
+      .hero-actions {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        flex-wrap: wrap;
+        margin-bottom: 60px;
+        animation: fadeInUp 0.5s ease 0.3s both;
+      }
+      .btn-primary {
+        display: inline-flex;
+        align-items: center;
+        gap: 12px;
+        padding: 16px 32px;
+        background: linear-gradient(
+          135deg,
+          var(--qgis-green),
+          var(--qgis-green-600)
+        );
+        color: white;
+        border: none;
+        border-radius: 12px;
+        font-size: 16px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        text-decoration: none;
+        box-shadow: 0 4px 16px rgba(88, 150, 50, 0.3);
+        font-family: inherit;
+        position: relative;
+        overflow: hidden;
+      }
+      .btn-primary::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: -100%;
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(
+          90deg,
+          transparent,
+          rgba(255, 255, 255, 0.2),
+          transparent
+        );
+        transition: left 0.6s ease;
+      }
+      .btn-primary:hover::before {
+        left: 100%;
+      }
+      .btn-primary:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 12px 32px rgba(88, 150, 50, 0.4);
+      }
+      .btn-primary svg {
+        width: 20px;
+        height: 20px;
+        transition: transform 0.2s ease;
+      }
+      .btn-primary:hover svg {
+        transform: translateX(5px);
+      }
+      .btn-ghost {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        padding: 16px 32px;
+        background: white;
+        color: var(--gray-700);
+        border: 2px solid var(--gray-200);
+        border-radius: 12px;
+        font-size: 16px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        text-decoration: none;
+        font-family: inherit;
+      }
+      .btn-ghost:hover {
+        border-color: var(--qgis-green-200);
+        background: var(--qgis-green-50);
+        color: var(--qgis-green);
+        transform: translateY(-2px);
+        box-shadow: var(--shadow-lg);
+      }
+      .hero-stats {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 16px;
+        max-width: 720px;
+        margin: 0 auto;
+        animation: fadeInUp 0.5s ease 0.4s both;
+      }
+      .stat-item {
+        background: white;
+        border: 1px solid var(--gray-200);
+        border-radius: 12px;
+        padding: 24px 16px;
+        text-align: center;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        position: relative;
+        overflow: hidden;
+      }
+      .stat-item::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 3px;
+        background: linear-gradient(
+          90deg,
+          var(--qgis-green-light),
+          var(--qgis-green)
+        );
+        transform: scaleX(0);
+        transition: transform 0.3s ease;
+      }
+      .stat-item:hover::before {
+        transform: scaleX(1);
+      }
+      .stat-item:hover {
+        border-color: var(--qgis-green-200);
+        transform: translateY(-6px);
+        box-shadow: var(--shadow-lg);
+      }
+      .stat-number {
+        font-size: 32px;
+        font-weight: 800;
+        color: var(--qgis-green);
+        line-height: 1;
+        transition: transform 0.3s ease;
+      }
+      .stat-item:hover .stat-number {
+        transform: scale(1.15);
+      }
+      .stat-label {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--gray-500);
+        margin-top: 8px;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+      }
+
+      /* ===== VALUE PROPOSITION SECTION ===== */
+      .value-prop {
+        padding: 100px 24px;
+        background: white;
+        position: relative;
+      }
+      .value-prop::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 1px;
+        background: linear-gradient(
+          90deg,
+          transparent,
+          var(--qgis-green-200),
+          transparent
+        );
+      }
+      .value-grid {
+        max-width: 1200px;
+        margin: 0 auto;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 32px;
+      }
+      .value-card {
+        text-align: center;
+        padding: 40px 32px;
+        border-radius: 16px;
+        background: var(--gray-50);
+        border: 2px solid transparent;
+        transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+      }
+      .value-card:hover {
+        border-color: var(--qgis-green-200);
+        background: white;
+        transform: translateY(-8px);
+        box-shadow: var(--shadow-lg);
+      }
+      .value-icon {
+        width: 64px;
+        height: 64px;
+        margin: 0 auto 20px;
+        background: linear-gradient(
+          135deg,
+          var(--qgis-green),
+          var(--qgis-green-600)
+        );
+        border-radius: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-size: 28px;
+        box-shadow: 0 8px 24px rgba(88, 150, 50, 0.3);
+      }
+      .value-title {
+        font-size: 20px;
+        font-weight: 700;
+        color: var(--gray-800);
+        margin-bottom: 12px;
+      }
+      .value-desc {
+        font-size: 15px;
+        color: var(--gray-600);
+        line-height: 1.6;
+      }
+
+      /* ===== FEATURES SECTION ===== */
+      .features {
+        padding: 100px 24px;
+        max-width: 1200px;
+        margin: 0 auto;
+      }
+      .section-header {
+        text-align: center;
+        margin-bottom: 64px;
+      }
+      .section-label {
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 2px;
+        text-transform: uppercase;
+        color: var(--qgis-green);
+        margin-bottom: 16px;
+        display: inline-block;
+        position: relative;
+      }
+      .section-label::after {
+        content: "";
+        position: absolute;
+        bottom: -6px;
+        left: 50%;
+        width: 0;
+        height: 3px;
+        background: var(--qgis-green);
+        transition: width 0.3s ease;
+        transform: translateX(-50%);
+      }
+      .section-label:hover::after {
+        width: 100%;
+      }
+      .section-title {
+        font-size: clamp(32px, 4vw, 42px);
+        font-weight: 800;
+        color: var(--gray-900);
+        letter-spacing: -0.02em;
+        margin-bottom: 16px;
+        line-height: 1.2;
+      }
+      .section-subtitle {
+        font-size: 18px;
+        color: var(--gray-600);
+        max-width: 600px;
+        margin: 0 auto;
+        line-height: 1.7;
+      }
+      .features-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 24px;
+      }
+      .feature-card {
+        background: white;
+        border: 1px solid var(--gray-200);
+        border-radius: 16px;
+        padding: 36px 28px;
+        transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        position: relative;
+        overflow: hidden;
+      }
+      .feature-card::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 4px;
+        background: linear-gradient(
+          90deg,
+          var(--qgis-green-light),
+          var(--qgis-green)
+        );
+        opacity: 0;
+        transition: opacity 0.3s ease;
+        transform: scaleX(0);
+        transform-origin: left;
+      }
+      .feature-card:hover {
+        border-color: var(--qgis-green-200);
+        box-shadow: var(--shadow-lg);
+        transform: translateY(-8px);
+      }
+      .feature-card:hover::before {
+        opacity: 1;
+        transform: scaleX(1);
+      }
+      .feature-icon {
+        width: 56px;
+        height: 56px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 20px;
+        transition: all 0.3s ease;
+      }
+      .feature-card:hover .feature-icon {
+        transform: scale(1.1) rotate(5deg);
+      }
+      .feature-icon.green {
+        background: var(--qgis-green-50);
+        color: var(--qgis-green);
+      }
+      .feature-icon svg {
+        width: 28px;
+        height: 28px;
+      }
+      .feature-title {
+        font-size: 19px;
+        font-weight: 700;
+        color: var(--gray-800);
+        margin-bottom: 12px;
+      }
+      .feature-desc {
+        font-size: 15px;
+        line-height: 1.7;
+        color: var(--gray-600);
+      }
+
+      /* ===== HOW SECTION ===== */
+      .how-section {
+        padding: 100px 24px;
+        background: linear-gradient(180deg, white 0%, var(--gray-50) 100%);
+        border-top: 1px solid var(--gray-100);
+        border-bottom: 1px solid var(--gray-100);
+        position: relative;
+        overflow: hidden;
+      }
+      .how-section::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 1px;
+        background: linear-gradient(
+          90deg,
+          transparent,
+          var(--qgis-green-200),
+          transparent
+        );
+      }
+      .how-inner {
+        max-width: 1000px;
+        margin: 0 auto;
+      }
+      .steps {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 32px;
+        margin-top: 48px;
+      }
+      .step {
+        text-align: center;
+        position: relative;
+        transition: all 0.3s ease;
+        padding: 32px 24px;
+        background: white;
+        border-radius: 16px;
+        border: 2px solid var(--gray-100);
+      }
+      .step:hover {
+        transform: translateY(-8px);
+        border-color: var(--qgis-green-200);
+        box-shadow: var(--shadow-lg);
+      }
+      .step-num {
+        width: 56px;
+        height: 56px;
+        border-radius: 50%;
+        background: linear-gradient(
+          135deg,
+          var(--qgis-green),
+          var(--qgis-green-600)
+        );
+        color: white;
+        font-size: 24px;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto 20px;
+        box-shadow: 0 8px 24px rgba(88, 150, 50, 0.3);
+        transition: all 0.3s ease;
+        position: relative;
+      }
+      .step:hover .step-num {
+        transform: scale(1.15) rotate(10deg);
+        box-shadow: 0 12px 32px rgba(88, 150, 50, 0.4);
+      }
+      .step-title {
+        font-size: 18px;
+        font-weight: 700;
+        color: var(--gray-800);
+        margin-bottom: 10px;
+      }
+      .step-desc {
+        font-size: 15px;
+        color: var(--gray-600);
+        line-height: 1.6;
+      }
+
+      /* ===== CTA SECTION ===== */
+      .cta-section {
+        padding: 100px 24px;
+        max-width: 900px;
+        margin: 0 auto;
+      }
+      .cta-box {
+        background: linear-gradient(
+          135deg,
+          var(--qgis-green),
+          var(--qgis-green-700)
+        );
+        border-radius: 24px;
+        padding: 72px 48px;
+        text-align: center;
+        position: relative;
+        overflow: hidden;
+        box-shadow: var(--shadow-lg);
+        transition: all 0.4s ease;
+      }
+      .cta-box:hover {
+        transform: translateY(-8px);
+        box-shadow: 0 24px 48px rgba(88, 150, 50, 0.35);
+      }
+      .cta-box::before {
+        content: "";
+        position: absolute;
+        top: -40%;
+        right: -15%;
+        width: 400px;
+        height: 400px;
+        background: radial-gradient(
+          circle,
+          rgba(255, 255, 255, 0.12) 0%,
+          transparent 70%
+        );
+        border-radius: 50%;
+        animation: pulse 4s ease-in-out infinite;
+      }
+      .cta-box::after {
+        content: "";
+        position: absolute;
+        bottom: -50%;
+        left: -10%;
+        width: 280px;
+        height: 280px;
+        background: radial-gradient(
+          circle,
+          rgba(255, 255, 255, 0.1) 0%,
+          transparent 70%
+        );
+        border-radius: 50%;
+        animation: pulse 5s ease-in-out infinite reverse;
+      }
+      .cta-title {
+        font-size: clamp(32px, 4vw, 40px);
+        font-weight: 800;
+        color: white;
+        margin-bottom: 16px;
+        position: relative;
+        z-index: 1;
+        line-height: 1.2;
+      }
+      .cta-desc {
+        font-size: 18px;
+        color: rgba(255, 255, 255, 0.9);
+        max-width: 560px;
+        margin: 0 auto 36px;
+        line-height: 1.7;
+        position: relative;
+        z-index: 1;
+      }
+      .cta-actions {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        flex-wrap: wrap;
+        position: relative;
+        z-index: 1;
+      }
+      .cta-btn-white {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        padding: 16px 36px;
+        background: white;
+        color: var(--qgis-green);
+        border: none;
+        border-radius: 12px;
+        font-size: 16px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+        text-decoration: none;
+        font-family: inherit;
+        position: relative;
+        overflow: hidden;
+      }
+      .cta-btn-white::before {
+        content: "";
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 0;
+        height: 0;
+        background: rgba(88, 150, 50, 0.15);
+        border-radius: 50%;
+        transform: translate(-50%, -50%);
+        transition:
+          width 0.6s ease,
+          height 0.6s ease;
+      }
+      .cta-btn-white:hover::before {
+        width: 400px;
+        height: 400px;
+      }
+      .cta-btn-white:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2);
+      }
+      .cta-btn-outline {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        padding: 16px 36px;
+        background: rgba(255, 255, 255, 0.12);
+        color: white;
+        border: 2px solid rgba(255, 255, 255, 0.3);
+        border-radius: 12px;
+        font-size: 16px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        text-decoration: none;
+        font-family: inherit;
+      }
+      .cta-btn-outline:hover {
+        background: rgba(255, 255, 255, 0.2);
+        transform: translateY(-2px);
+        border-color: rgba(255, 255, 255, 0.6);
+      }
+
+      /* ===== FOOTER ===== */
+      .footer {
+        padding: 48px 24px 40px;
+        text-align: center;
+        border-top: 1px solid var(--gray-200);
+        background: white;
+      }
+      .footer-profile {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 24px;
+      }
+      .profile-avatar {
+        width: 88px;
+        height: 88px;
+        border-radius: 50%;
+        object-fit: cover;
+        border: 4px solid var(--qgis-green-200);
+        box-shadow: 0 8px 24px rgba(88, 150, 50, 0.2);
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        cursor: pointer;
+        background: var(--qgis-green-50);
+      }
+      .profile-avatar:hover {
+        transform: scale(1.1) rotate(5deg);
+        border-color: var(--qgis-green);
+        box-shadow: 0 12px 32px rgba(88, 150, 50, 0.3);
+      }
+      .profile-name {
+        font-size: 16px;
+        font-weight: 700;
+        color: var(--gray-800);
+      }
+      .profile-role {
+        font-size: 14px;
+        color: var(--gray-500);
+        margin-top: -4px;
+      }
+      .footer-text {
+        font-size: 14px;
+        color: var(--gray-500);
+        line-height: 1.7;
+      }
+      .footer-text a {
+        color: var(--qgis-green);
+        text-decoration: none;
+        font-weight: 600;
+      }
+
+      @media (max-width: 968px) {
+        .hero-stats {
+          grid-template-columns: repeat(2, 1fr);
+        }
+        .value-grid,
+        .features-grid {
+          grid-template-columns: 1fr;
+        }
+        .steps {
+          grid-template-columns: 1fr;
+          gap: 24px;
+        }
+        .cta-box {
+          padding: 56px 28px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page active" id="landingPage">
+      <nav class="navbar" id="navbar">
+        <a href="#" class="nav-brand"
+          ><div class="nav-brand-icon">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
+            </svg>
+          </div>
+          WasteRoute</a
+        >
+        <div class="nav-links">
+          <a href="#hero" class="nav-link active">Beranda</a>
+          <a href="#features" class="nav-link">Fitur</a>
+          <a href="#how" class="nav-link">Cara Kerja</a>
+          <a
+            href="#"
+            class="nav-cta"
+            onclick="
+              showMapPage();
+              return false;
+            "
+            >🗺️ Lihat Peta</a
+          >
+        </div>
+      </nav>
+
+      <section class="hero" id="hero">
+        <div class="parallax-bg">
+          <div class="map-grid"></div>
+          <div class="floating-marker" style="top: 20%; left: 10%"></div>
+          <div
+            class="floating-marker"
+            style="top: 60%; left: 85%; animation-delay: 2s"
+          ></div>
+          <div
+            class="floating-marker"
+            style="top: 80%; left: 15%; animation-delay: 4s"
+          ></div>
+        </div>
+        <div class="hero-content">
+          <div class="hero-badge reveal">
+            <span>🎓 Tugas Akhir SIG 2026</span>
+            <span class="hero-badge-dot"
+              ><svg viewBox="0 0 24 24" fill="currentColor">
+                <path
+                  d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z"
+                /></svg
+            ></span>
+          </div>
+          <h1 class="hero-title">
+            Solusi Cerdas untuk<br />
+            <span class="hl-green">Pengangkutan Sampah</span><br />
+            yang Lebih Efisien
+          </h1>
+          <p class="hero-subtitle reveal reveal-delay-1">
+            WasteRoute menggunakan teknologi SIG untuk mengoptimalkan rute
+            pengangkutan sampah di Medan. Hemat waktu, kurangi biaya BBM, dan
+            tingkatkan produktivitas armada Anda dengan sistem berbasis data
+            real-time.
+          </p>
+          <div class="hero-actions reveal reveal-delay-2">
+            <a
+              href="#"
+              class="btn-primary"
+              onclick="
+                showMapPage();
+                return false;
+              "
+            >
+              🚀 Mulai Sekarang — Gratis
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M5 12h14" />
+                <path d="m12 5 7 7-7 7" />
+              </svg>
+            </a>
+            <a href="#features" class="btn-ghost">Lihat Fitur Selengkapnya</a>
+          </div>
+          <div class="hero-stats reveal reveal-delay-3">
+            <div class="stat-item">
+              <div class="stat-number">50+</div>
+              <div class="stat-label">Lokasi Terpeta</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-number">3x</div>
+              <div class="stat-label">Lebih Cepat</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-number">40%</div>
+              <div class="stat-label">Hemat BBM</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-number">Real-time</div>
+              <div class="stat-label">Update Data</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="value-prop">
+        <div class="value-grid">
+          <div class="value-card reveal reveal-left reveal-delay-1">
+            <div class="value-icon">⏱️</div>
+            <h3 class="value-title">Hemat Waktu</h3>
+            <p class="value-desc">
+              Rute optimal mengurangi waktu tempuh hingga 60%, sehingga armada
+              bisa menjangkau lebih banyak lokasi dalam satu hari.
+            </p>
+          </div>
+          <div class="value-card reveal reveal-delay-2">
+            <div class="value-icon">💰</div>
+            <h3 class="value-title">Efisiensi Biaya</h3>
+            <p class="value-desc">
+              Penghematan BBM hingga 40% dengan rute terpendek dan analisis
+              konsumsi bahan bakar yang akurat.
+            </p>
+          </div>
+          <div class="value-card reveal reveal-right reveal-delay-3">
+            <div class="value-icon">📊</div>
+            <h3 class="value-title">Data Real-time</h3>
+            <p class="value-desc">
+              Monitor status TPS secara langsung dan respons cepat terhadap
+              laporan masyarakat tentang TPS penuh.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="features" id="features">
+        <div class="section-header reveal">
+          <div class="section-label">Fitur Unggulan</div>
+          <h2 class="section-title">Mengapa Memilih WasteRoute?</h2>
+          <p class="section-subtitle">
+            Dilengkapi dengan teknologi canggih untuk membantu Dinas Kebersihan
+            dan masyarakat dalam pengelolaan sampah yang lebih baik.
+          </p>
+        </div>
+        <div class="features-grid">
+          <div class="feature-card reveal reveal-left reveal-delay-1">
+            <div class="feature-icon green">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <circle cx="12" cy="10" r="3" />
+                <path
+                  d="M12 21.7C17.3 17 20 13 20 10a8 8 0 1 0-16 0c0 3 2.7 6.9 8 11.7z"
+                />
+              </svg>
+            </div>
+            <h3 class="feature-title">Dual Route Mode</h3>
+            <p class="feature-desc">
+              Bandingkan dua rute berbeda — dari Depo Dinas Kebersihan atau dari
+              lokasi Anda saat ini. Sistem akan menghitung jarak, waktu, dan
+              estimasi BBM untuk masing-masing rute.
+            </p>
+          </div>
+          <div class="feature-card reveal reveal-delay-2">
+            <div class="feature-icon green">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                <polyline points="22 4 12 14.01 9 11.01" />
+              </svg>
+            </div>
+            <h3 class="feature-title">Analisis BBM Detail</h3>
+            <p class="feature-desc">
+              Dapatkan estimasi konsumsi bahan bakar yang akurat berdasarkan
+              jarak aktual dan kondisi jalan. Hitung biaya operasional dengan
+              presisi tinggi.
+            </p>
+          </div>
+          <div class="feature-card reveal reveal-right reveal-delay-3">
+            <div class="feature-icon green">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path
+                  d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"
+                />
+              </svg>
+            </div>
+            <h3 class="feature-title">Lapor TPS Penuh</h3>
+            <p class="feature-desc">
+              Masyarakat dapat melaporkan TPS yang penuh melalui sistem. Laporan
+              langsung terintegrasi dengan peta untuk respons cepat dari
+              petugas.
+            </p>
+          </div>
+          <div class="feature-card reveal reveal-left reveal-delay-1">
+            <div class="feature-icon green">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                <polyline points="9 22 9 12 15 12 15 22" />
+              </svg>
+            </div>
+            <h3 class="feature-title">Peta Interaktif HD</h3>
+            <p class="feature-desc">
+              Tampilan peta satelit berkualitas tinggi dengan 3 mode tampilan
+              (Satelit, Dark Mode, dan Street View). Zoom hingga level detail
+              maksimal.
+            </p>
+          </div>
+          <div class="feature-card reveal reveal-delay-2">
+            <div class="feature-icon green">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+            </div>
+            <h3 class="feature-title">Search & Filter</h3>
+            <p class="feature-desc">
+              Cari TPS, Bank Sampah, atau Depo dengan mudah. Filter berdasarkan
+              jenis fasilitas dan urutkan berdasarkan jarak terdekat dari lokasi
+              Anda.
+            </p>
+          </div>
+          <div class="feature-card reveal reveal-right reveal-delay-3">
+            <div class="feature-icon green">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M12 2v4M12 18v4M2 12h4M18 12h4" />
+                <circle cx="12" cy="12" r="10" />
+              </svg>
+            </div>
+            <h3 class="feature-title">Custom Depo Location</h3>
+            <p class="feature-desc">
+              Atur titik awal rute sesuai kebutuhan. Simpan lokasi depo favorit
+              Anda untuk perhitungan rute yang lebih personal dan akurat.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="how-section" id="how">
+        <div class="how-inner">
+          <div class="section-header reveal">
+            <div class="section-label">Cara Kerja</div>
+            <h2 class="section-title">Mulai dalam 3 Langkah Mudah</h2>
+            <p class="section-subtitle">
+              Tidak perlu ribet. WasteRoute dirancang untuk kemudahan penggunaan
+              maksimal.
+            </p>
+          </div>
+          <div class="steps">
+            <div class="step reveal reveal-left reveal-delay-1">
+              <div class="step-num">1</div>
+              <h3 class="step-title">Buka Peta Interaktif</h3>
+              <p class="step-desc">
+                Akses peta dengan 50+ lokasi TPS, Bank Sampah, dan Depo yang
+                sudah terpeta di seluruh Kota Medan.
+              </p>
+            </div>
+            <div class="step reveal reveal-delay-2">
+              <div class="step-num">2</div>
+              <h3 class="step-title">Pilih Target & Rute</h3>
+              <p class="step-desc">
+                Klik fasilitas tujuan, pilih mode rute (dari Depo/Lokasi
+                Anda/Keduanya), dan sistem akan menghitung rute optimal.
+              </p>
+            </div>
+            <div class="step reveal reveal-right reveal-delay-3">
+              <div class="step-num">3</div>
+              <h3 class="step-title">Lihat Analisis Lengkap</h3>
+              <p class="step-desc">
+                Dapatkan informasi detail: jarak tempuh, estimasi waktu,
+                konsumsi BBM, dan biaya operasional.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="cta-section">
+        <div class="cta-box reveal reveal-scale">
+          <h2 class="cta-title">
+            Siap Mengoptimalkan Rute Pengangkutan Sampah?
+          </h2>
+          <p class="cta-desc">
+            Bergabunglah dengan sistem pengelolaan sampah modern. Hemat waktu,
+            kurangi biaya, dan tingkatkan efisiensi operasional Anda sekarang
+            juga.
+          </p>
+          <div class="cta-actions">
+            <a
+              href="#"
+              class="cta-btn-white"
+              onclick="
+                showMapPage();
+                return false;
+              "
+            >
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
+                <circle cx="12" cy="10" r="3" />
+                <path
+                  d="M12 21.7C17.3 17 20 13 20 10a8 8 0 1 0-16 0c0 3 2.7 6.9 8 11.7z"
+                />
+              </svg>
+              Buka Peta Sekarang — Gratis
+            </a>
+            <a href="#hero" class="cta-btn-outline">Pelajari Lebih Lanjut</a>
+          </div>
+        </div>
+      </section>
+
+      <footer class="footer">
+  <div class="footer-profile reveal">
+    
+    <!-- 1. Foto Profil -->
+    <img
+      id="profileAvatar"
+      class="profile-avatar"
+      src="asset/afif.jpeg" 
+      alt="Afif Lhutfi Pulungan"
+      onerror="this.src='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 200 200%22%3E%3Crect width=%22200%22 height=%22200%22 fill=%22%23ccc%22/%3E%3Ctext x=%2250%25%22 y=%2250%25%22 dominant-baseline=%22middle%22 text-anchor=%22middle%22 font-family=%22sans-serif%22 font-size=%2280%22 fill=%22%23fff%22%3EAL%3C/text%3E%3C/svg%3E'"
+    />
+    
+    <!-- 2. Nama -->
+    <div class="profile-name">Afif Lhutfi Pulungan</div>
+    
+    <!-- 3. NIM & Kelas -->
+    <div class="profile-role">NIM: 2305181026 — TRPL-6B</div>
+
+    <!-- 🔗 SOCIAL MEDIA LINKS -->
+<div class="social-links" style="margin: 15px 0; display: flex; gap: 12px; justify-content: center;">
+  
+  <!-- WhatsApp -->
+  <a href="https://wa.me/qr/BFZOLLWMB22YJ1" target="_blank" class="social-btn whatsapp" title="WhatsApp">
+    <svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20" aria-hidden="true">
+      <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.095 3.2 5.076 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
+    </svg>
+  </a>
+
+  <!-- Instagram -->
+  <a href="https://www.instagram.com/afif.core/" target="_blank" class="social-btn instagram" title="Instagram">
+    <svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20" aria-hidden="true">
+      <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 100 12.324 6.162 6.162 0 000-12.324zM12 16a4 4 0 110-8 4 4 0 010 8zm6.406-11.845a1.44 1.44 0 100 2.881 1.44 1.44 0 000-2.881z"/>
+    </svg>
+  </a>
+
+  <!-- Facebook -->
+  <a href="https://www.facebook.com/share/18qZ98AET7/" target="_blank" class="social-btn facebook" title="Facebook">
+    <svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20" aria-hidden="true">
+      <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
+    </svg>
+  </a>
+
+</div>
+  </div>
+
+  <!-- 5. Footer Text / Copyright -->
+  <p class="footer-text reveal reveal-delay-1">
+    © 2026 <a href="#">WasteRoute Medan</a> — Sistem Informasi Geografis
+    untuk Optimasi Rute Pengangkutan Sampah.<br />
+    Tugas Praktikum SIG — Politeknik Negeri Medan | Dosen Pembimbing:
+    Donny Sanjaya, M.Kom
+  </p>
+</footer>
+
+<!-- Input file untuk ganti foto (tetap di luar footer) -->
+<input
+  type="file"
+  id="photoInput"
+  style="display: none"
+  accept="image/*"
+  onchange="changePhoto(event)"
+/>
+
+<!-- CSS untuk Social Buttons (tambahkan di <style> atau file CSS-mu) -->
+<style>
+  .social-links {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    margin: 15px 0;
+  }
+
+  .social-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background-color: #f1f1f1;
+    color: #333;
+    text-decoration: none;
+    font-size: 18px;
+    transition: all 0.3s ease;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+  }
+
+  .social-btn:hover {
+    transform: translateY(-3px);
+    color: white;
+  }
+
+  .social-btn.whatsapp:hover {
+    background-color: #25D366;
+  }
+
+  .social-btn.instagram:hover {
+    background: linear-gradient(45deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888);
+  }
+
+  .social-btn.facebook:hover {
+    background-color: #1877F2;
+  }
+</style>
+        
+        </p>
+      </footer>
+    </div>
+    <input
+      type="file"
+      id="photoInput"
+      style="display: none"
+      accept="image/*"
+      onchange="changePhoto(event)"
+    />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+      function showMapPage() {
+        window.location.href = "map.html";
+      }
+
+      const defaultAvatar = "afif.jpeg"; // Ganti path default ke foto aslimu
+
+function initProfile() {
+  const s = localStorage.getItem("profilePhoto");
+  // Jika ada foto di localStorage, pakai itu. Jika tidak, pakai defaultAvatar (afif.jpeg)
+  document.getElementById("profileAvatar").src = s || defaultAvatar;
+}
+      function changePhoto(e) {
+        const f = e.target.files[0];
+        if (!f) return;
+        const r = new FileReader();
+        r.onload = function (ev) {
+          document.getElementById("profileAvatar").src = ev.target.result;
+          localStorage.setItem("profilePhoto", ev.target.result);
+        };
+        r.readAsDataURL(f);
+      }
+      initProfile();
+
+      // ===== SCROLL ANIMATION OBSERVER =====
+      const observerOptions = {
+        root: null,
+        rootMargin: "0px",
+        threshold: 0.1,
+      };
+
+      const observer = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("active");
+          }
+        });
+      }, observerOptions);
+
+      document
+        .querySelectorAll(".reveal, .reveal-left, .reveal-right, .reveal-scale")
+        .forEach((el) => {
+          observer.observe(el);
+        });
+
+      // ===== PARALLAX EFFECT =====
+      let ticking = false;
+      function updateParallax() {
+        const scrolled = window.pageYOffset;
+        const parallaxElements = document.querySelectorAll(".floating-marker");
+
+        parallaxElements.forEach((el, index) => {
+          const speed = 0.5 + index * 0.2;
+          el.style.transform = `translateY(${scrolled * speed}px)`;
+        });
+
+        const grid = document.querySelector(".map-grid");
+        if (grid) {
+          grid.style.transform = `translateY(${scrolled * 0.3}px)`;
+        }
+
+        ticking = false;
+      }
+
+      window.addEventListener("scroll", () => {
+        if (!ticking) {
+          window.requestAnimationFrame(updateParallax);
+          ticking = true;
+        }
+
+        const nb = document.getElementById("navbar");
+        if (nb) nb.classList.toggle("scrolled", window.scrollY > 20);
+      });
+
+      // Smooth scroll
+      document.querySelectorAll('a[href^="#"]').forEach((anchor) => {
+        anchor.addEventListener("click", function (e) {
+          const href = this.getAttribute("href");
+          if (href !== "#" && href !== "map.html") {
+            e.preventDefault();
+            const target = document.querySelector(href);
+            if (target) {
+              target.scrollIntoView({
+                behavior: "smooth",
+                block: "start",
+              });
+            }
+          }
+        });
+      });
+    </script>
+  </body>
+</html>
